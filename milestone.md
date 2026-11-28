@@ -109,6 +109,7 @@ Remove an item only after the decision is recorded in the approved requirements 
 | 2026-11-08 | Added date-only and audit timestamp utilities plus unit tests; Flutter test execution remains pending toolchain availability. |
 | 2026-11-08 | Documented initial SQLite/Drift schema version 1 and migration strategy; Drift source definitions and validation remain pending. |
 | 2026-11-08 | Added Drift dependencies, initial tables/database/seed, repositories/providers, persistence tests, and a CI workflow for code generation and validation. Generated code and workflow results remain unverified. |
+| 2026-11-28 | M12 remains In Progress: History regression fixes passed Format, Analyze and Tests in PR validation run #470; version sync `1.2.0+3` passed all checks in run #473. APK review remains outstanding. |
 
 ## Change log format
 

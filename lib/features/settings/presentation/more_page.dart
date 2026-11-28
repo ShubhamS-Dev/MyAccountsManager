@@ -9,7 +9,7 @@ import '../../notifications/notifications_providers.dart';
 import '../../notifications/presentation/activity_center_page.dart';
 import '../settings_providers.dart';
 
-const appVersionLabel = '1.0.0 (build 1)';
+const appVersionLabel = '1.2.0 (build 3)';
 
 String themeModeLabel(ThemeMode mode) => switch (mode) {
   ThemeMode.light => 'Light',
