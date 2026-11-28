@@ -505,3 +505,9 @@ User approval: implement Phases 1–3 first; stop for user review before beginni
 - The Add Transaction amount-typing screenshot test timed out at 30 seconds later in the same run, after the Dashboard test failure. No independent cause is established; rerun after the Dashboard finder correction.
 - All History-specific tests passed in this run: the six-date-group visible/hit-testable row regression, Today/Yesterday day-card grouping and signed semantic nets, zero-income Expense progress, Top pill visibility/navigation, and search-active empty-state behavior. The Account Details scrolling test also passed.
 - No production code was changed in response. No tests were skipped or removed.
+
+
+### Flutter validation run #436 — screenshot-test isolation
+- Run #436 ([run](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46125786903)) passed Flutter 3.47.9 setup, Drift generation, generated-file verification, formatting, and Analyze. The Dashboard scroll test passed after replacing the offscreen-anchor-based finder with a stable first vertical ListView finder.
+- All History-specific tests passed again, including six-day-group visibility/hit-testing, Today/Yesterday grouping and semantic day nets, zero-income progress, Top pill, and search-active empty state.
+- The only remaining failure was the existing Add Transaction amount-typing screenshot test, which timed out at 30 seconds. Added failure-only checkpoints around app setup, form opening, amount entry, style assertions, `RenderRepaintBoundary.toImage`, byte conversion, and file writing to isolate the stalled await in the next CI run. The screenshot test remains enabled and unchanged in its assertions.

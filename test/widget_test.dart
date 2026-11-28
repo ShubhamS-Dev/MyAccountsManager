@@ -1101,15 +1101,20 @@ void main() {
     'Add Transaction amount typing keeps 28px prominence and captures screenshot',
     (tester) async {
       await pumpApp(tester);
+      printOnFailure('screenshot checkpoint 1: app mounted');
       await tester.tap(find.byTooltip('Add transaction'));
+      printOnFailure('screenshot checkpoint 2: add form opened');
       await pumpUntilFound(tester, find.text('How much did you spend?'));
+      printOnFailure('screenshot checkpoint 3: amount prompt rendered');
 
       final amountField = find.byKey(
         const ValueKey('add-transaction-amount-input'),
       );
       await tester.ensureVisible(amountField);
+      printOnFailure('screenshot checkpoint 4: amount field visible');
       await tester.enterText(amountField, '12,500.75');
       await tester.pump(const Duration(milliseconds: 200));
+      printOnFailure('screenshot checkpoint 5: amount entered');
 
       // TextFormField is a FormField wrapper; its visual text style and
       // decoration belong to the rendered EditableText and InputDecorator.
@@ -1154,17 +1159,22 @@ void main() {
       expect(noteDecoration.fillColor, Colors.transparent);
       expect(noteDecoration.border, InputBorder.none);
 
+      printOnFailure('screenshot checkpoint 6: style assertions passed');
       final boundary = tester.renderObject<RenderRepaintBoundary>(
         find.byKey(const ValueKey('app-screenshot-boundary')),
       );
+      printOnFailure('screenshot checkpoint 7: before toImage');
       final image = await boundary.toImage(pixelRatio: 2);
+      printOnFailure('screenshot checkpoint 8: toImage completed');
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      printOnFailure('screenshot checkpoint 9: toByteData completed');
       expect(bytes, isNotNull);
       final screenshot = File(
         'build/screenshots/add_transaction_amount_typing.png',
       );
       await screenshot.parent.create(recursive: true);
       await screenshot.writeAsBytes(bytes!.buffer.asUint8List());
+      printOnFailure('screenshot checkpoint 10: file write completed');
       image.dispose();
     },
     timeout: const Timeout(Duration(seconds: 30)),
