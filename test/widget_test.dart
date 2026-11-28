@@ -1162,10 +1162,8 @@ void main() {
       final screenshot = File(
         'build/screenshots/add_transaction_amount_typing.png',
       );
-      await tester.runAsync(() async {
-        await screenshot.parent.create(recursive: true);
-        await screenshot.writeAsBytes(bytes!.buffer.asUint8List());
-      });
+      screenshot.parent.createSync(recursive: true);
+      screenshot.writeAsBytesSync(bytes!.buffer.asUint8List());
       image.dispose();
     },
     timeout: const Timeout(Duration(seconds: 30)),
