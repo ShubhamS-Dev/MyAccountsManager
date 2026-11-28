@@ -922,10 +922,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     final fifthRow = find.text('History row 5');
-    final historyScrollable = find.descendant(
-      of: find.byKey(const ValueKey('history-scroll-view')),
-      matching: find.byType(Scrollable),
-    ).first;
+    final historyScrollable = find
+        .descendant(
+          of: find.byKey(const ValueKey('history-scroll-view')),
+          matching: find.byType(Scrollable),
+        )
+        .first;
     await tester.scrollUntilVisible(
       fifthRow,
       250,
