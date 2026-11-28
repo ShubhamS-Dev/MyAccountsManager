@@ -580,5 +580,6 @@ Validation status:
 - Restored Scheduled and recurring markers and the Edit, Duplicate, and Copy as new row actions. History deletion remains available only from Transaction Details.
 - Corrected the filtered-result denominator to count the active month or custom date range, and added a cross-month date-range widget regression test.
 - Bumped `pubspec.yaml` to `1.2.0+3` and synced the About App `appVersionLabel` to `1.2.0 (build 3)`, as required by `docs/SCREENS/MORE.md`.
-- PR validation run #470 passed Format, Analyze, and Tests for the History fixes. The version sync is awaiting its own workflow result; record that run after completion.
+- PR validation run #470 passed Format, Analyze, and Tests for the History fixes.
+- Version-sync commit `1e8a121` passed Format, Analyze, and Tests in push workflow [#473](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46156233962). The About App version-display test passed as part of the suite.
 - M12 remains In Progress; APK review is still outstanding.
