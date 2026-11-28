@@ -563,7 +563,7 @@ void main() {
       await tester.tap(find.text('History').last);
       await pumpUntilFound(tester, find.text('Visible day 0 transaction'));
 
-      final viewport = Rect.fromLTWH(0, 0, 390, 844);
+      const viewport = Rect.fromLTWH(0, 0, 390, 844);
       for (var day = 0; day < 6; day++) {
         final row = find.text('Visible day $day transaction');
         await tester.scrollUntilVisible(
