@@ -72,5 +72,5 @@ GradientCard(
 - Render each day as one `AppCard` with a neutral `ColorScheme` surface-container header, inline date label, signed semantic day net, and transaction rows separated by thin theme-outline dividers.
 - Rows use a 34px rounded semantic icon tile, 14px title, 11px secondary metadata, 16px signed amount, and at least a 48px touch target.
 - The Top pill pattern is a small bottom-centre overlay shown after 1.5 viewport heights; tapping animates the main scroll controller to zero.
-- Month/date jumping uses the built-in date picker and keyed day cards; when a selected date has no transaction, target the nearest earlier day that does.
+- Month/date jumping uses the built-in date picker and computed cumulative day-card offsets; when a selected date has no transaction, target the nearest earlier day that does.
 - Expense summary progress must be empty/neutral when the month has no income base. Do not represent expenses as 100% of an absent income base.

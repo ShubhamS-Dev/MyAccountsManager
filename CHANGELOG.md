@@ -18,7 +18,7 @@
 - Corrected empty-state selection so active search/filters show the no-results state even when there are no stored transactions.
 - Reused shared design tokens/widgets; no new package, schema migration, or navigation change.
 
-- Refined History category icon mapping, selected-segment contrast, and shared gradient FAB; added metadata-projection and swipe/Undo regression coverage. History color usage remains token/theme-driven for future Light-theme support.
+- Refined History category icon mapping and selected-segment contrast; made the shared gradient FAB add icon explicitly use the theme onPrimary foreground; added metadata-projection and swipe/Undo regression coverage. History color usage remains token/theme-driven for future Light-theme support.
 
 
 ### Add Transaction — premium form refresh

@@ -77,7 +77,7 @@ Account and Category filters open a bottom sheet. The current selection is highl
 - Each date is rendered by one item in a single `SliverList.builder`. Each item is one `AppCard` with 12px horizontal margin and 10px between cards, containing an inline neutral-tinted day header and a `Column` of rows. There are no pinned per-date headers and no nested scrollables.
 - Day labels use Today, Yesterday, then DD MMM YYYY. Day net is the signed sum of income minus expenses and uses semantic positive/negative colors.
 - Category tiles use semantic income/expense tint and glyph colors. Existing seeded categories have nullable `iconKey` values; known category names are the intentional fallback input to the shared icon resolver. No schema or seed migration is required.
-- Jump to date switches the selected month and scrolls to the chosen day card, falling back to the nearest earlier day with transactions.
+- Jump to date switches the selected month and uses computed cumulative day-card offsets to reach the chosen day, falling back to the nearest earlier day with transactions.
 - After 1.5 viewport heights of scroll, a bottom-centre Top pill appears and animates back to the beginning.
 - The built-in shimmer, first-run and no-results empty states, active-filter caption/chips, Account/Category Clear/Apply sheet, swipe-to-Trash, Undo, and reactive Drift stream are preserved.
 - Regression coverage includes six date groups on a phone-sized viewport with visible/hit-testable row assertions, day-card grouping and signed semantic totals, Top pill behavior, and search-active empty-state behavior.

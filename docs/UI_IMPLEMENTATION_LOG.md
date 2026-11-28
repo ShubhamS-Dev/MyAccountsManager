@@ -437,9 +437,9 @@ User approval: implement Phases 1–3 first; stop for user review before beginni
 ### Approved layout implementation
 - One `SliverList.builder` over sorted day keys; each item is a single `AppCard` with 12px horizontal inset and 10px inter-card gap, containing the inline date/net header and all rows in a `Column`. No nested scrollable and no pinned per-date headers.
 - Scroll-away month pill and full-month summary remain independent of search and filters. Search, filter action, Trash action, and All/Expense/Income selector move to a floating + snap `SliverAppBar`.
-- Built-in date picker uses the Jump to date help text. A keyed day card is targeted; when the selected date has no matching transaction, the nearest earlier day with transactions is selected.
+- Built-in date picker uses the Jump to date help text. Computed cumulative day-card offsets target the selected date; when it has no matching transaction, the nearest earlier day with transactions is selected.
 - Top pill appears after 1.5 viewport heights and animates the main scroll controller to zero.
-- Shared `AppCard`, `AmountText`, `SectionHeader`, `EmptyState`, `PrimaryButton`, and `CategoryChip` are used. The segmented selected state uses primary/onPrimary; unselected state uses surface/onSurfaceVariant. The shell FAB already used `AppColors.heroGradient` and `ColorScheme.onPrimary`, so its production implementation required no further change.
+- Shared `AppCard`, `AmountText`, `SectionHeader`, `EmptyState`, `PrimaryButton`, and `CategoryChip` are used. The segmented selected state uses primary/onPrimary; unselected state uses surface/onSurfaceVariant. The shell FAB retains `AppColors.heroGradient`; its add icon now explicitly uses `ColorScheme.onPrimary` for a clear white foreground.
 - Expense progress is explicitly zero when monthly income is zero; the bar no longer communicates a misleading 100% ratio against a zero income base.
 
 ### Old-layout regression baseline and CI
@@ -456,3 +456,12 @@ User approval: implement Phases 1–3 first; stop for user review before beginni
 - Analyze passed. The regression test demonstrated that the old layout could not expose the second date group's row after scrolling in the 390x844 test viewport. The assertion was at `tester.getRect(row)` because the finder was empty; this is the intended old-layout baseline signal, not a claim that the device screenshot was reproduced.
 - A later 30-second timeout occurred in the Add Transaction amount-typing screenshot test. It is recorded separately and must be checked again in the redesigned full-suite run; no unrelated test was skipped or deleted.
 
+
+
+### Flutter validation run #427 — formatter auto-commit
+- Run #427 ([run](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46123667310)) passed Drift generation and generated-file verification. `dart format .` formatted `lib/features/transactions/presentation/history_page.dart` and `test/widget_test.dart` (two files). The workflow committed the canonical formatting as `3713cdc` and started fresh validation run #428. Analyze and Tests were skipped by the workflow's intentional auto-format exit; this is a formatting handoff, not a code-validation result.
+
+
+### Flutter validation run #428 — BuildContext lint RCA
+- Run #428 ([run](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46123809748)) passed Drift generation, generated-file verification, and formatting. Analyze failed on `use_build_context_synchronously` at `lib/features/transactions/presentation/history_page.dart:314`, where `Scrollable.ensureVisible` received a day-card `BuildContext` after the preceding scroll animation await. Tests were skipped.
+- Corrective change: remove the asynchronous `GlobalKey.currentContext` / `Scrollable.ensureVisible` path. Jump-to-date now uses computed cumulative day-card offsets based on the number of rows in preceding day groups and the shared card/row dimensions. This keeps navigation independent of a `BuildContext` across async gaps and still targets the selected day or nearest earlier day with transactions.

@@ -84,7 +84,11 @@ class _AppShellState extends State<AppShell> {
                 foregroundColor: Theme.of(context).colorScheme.onPrimary,
                 elevation: 0,
                 highlightElevation: 0,
-                child: const Icon(Icons.add_rounded, size: 28),
+                child: Icon(
+                  Icons.add_rounded,
+                  size: 28,
+                  color: Theme.of(context).colorScheme.onPrimary,
+                ),
               ),
             )
           : null,

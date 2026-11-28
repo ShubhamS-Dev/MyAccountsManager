@@ -22,7 +22,6 @@ class HistoryPage extends ConsumerStatefulWidget {
 class _HistoryPageState extends ConsumerState<HistoryPage> {
   final _search = TextEditingController();
   final _scrollController = ScrollController();
-  final Map<int, GlobalKey> _dayCardKeys = {};
   String? _accountId;
   String? _category;
   String? _type;
@@ -293,50 +292,17 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
     if (!_scrollController.hasClients) return;
     final targetIndex = dayKeys.indexOf(dayKey);
     if (targetIndex < 0) return;
-    final precedingExtent = dayKeys
-        .take(targetIndex)
-        .fold<double>(
-          0,
-          (extent, key) => extent + 58 + (groups[key]!.length * 62) + 10,
-        );
-    final estimatedOffset = 350 + precedingExtent;
-    var position = _scrollController.position;
+    final precedingExtent = dayKeys.take(targetIndex).fold<double>(
+      0,
+      (extent, key) => extent + 44 + (groups[key]!.length * 65),
+    );
+    final estimatedOffset = 330 + precedingExtent;
+    final position = _scrollController.position;
     await _scrollController.animateTo(
       estimatedOffset.clamp(0.0, position.maxScrollExtent).toDouble(),
       duration: const Duration(milliseconds: 420),
       curve: Curves.easeInOut,
     );
-
-    for (var attempt = 0; attempt < 8; attempt++) {
-      final targetContext = _dayCardKeys[dayKey]?.currentContext;
-      if (targetContext != null) {
-        await Scrollable.ensureVisible(
-          targetContext,
-          alignment: 0.08,
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeInOut,
-        );
-        return;
-      }
-      final builtIndexes = <int>[
-        for (var index = 0; index < dayKeys.length; index++)
-          if (_dayCardKeys[dayKeys[index]]?.currentContext != null) index,
-      ];
-      if (builtIndexes.isEmpty) return;
-      position = _scrollController.position;
-      final direction = targetIndex > builtIndexes.last ? 1 : -1;
-      final nextOffset =
-          (_scrollController.offset +
-                  (position.viewportDimension * 0.8 * direction))
-              .clamp(0.0, position.maxScrollExtent)
-              .toDouble();
-      if (nextOffset == _scrollController.offset) return;
-      await _scrollController.animateTo(
-        nextOffset,
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeInOut,
-      );
-    }
   }
 
   @override
@@ -666,10 +632,6 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                             bottom: AppSpacing.cardGap,
                           ),
                           child: _DayCard(
-                            key: _dayCardKeys.putIfAbsent(
-                              dayKey,
-                              () => GlobalKey(),
-                            ),
                             dayKey: dayKey,
                             items: groups[dayKey]!,
                             onTap: (item) => context.push(
