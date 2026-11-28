@@ -1098,7 +1098,7 @@ void main() {
   }, timeout: const Timeout(Duration(seconds: 30)));
 
   testWidgets(
-    'Add Transaction amount typing keeps 28px prominence and captures screenshot',
+    'Add Transaction amount display keeps 28px prominence and captures screenshot',
     (tester) async {
       await pumpApp(tester);
       await tester.tap(find.byTooltip('Add transaction'));
@@ -1108,7 +1108,15 @@ void main() {
         const ValueKey('add-transaction-amount-input'),
       );
       await tester.ensureVisible(amountField);
-      await tester.enterText(amountField, '12,500.75');
+      // This is a visual regression screenshot, not an input-interaction test.
+      // Set the controller value directly so the TextField cursor does not
+      // keep its repeating focus animation alive during screenshot teardown.
+      const amount = '12,500.75';
+      tester.widget<TextFormField>(amountField).controller!.value =
+          const TextEditingValue(
+            text: amount,
+            selection: TextSelection.collapsed(offset: amount.length),
+          );
       await tester.pump(const Duration(milliseconds: 200));
 
       // TextFormField is a FormField wrapper; its visual text style and
