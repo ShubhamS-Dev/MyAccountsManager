@@ -42,7 +42,9 @@ class _SimpleReportsPageState extends ConsumerState<SimpleReportsPage> {
             ),
             ListTile(
               title: const Text('All accounts'),
-              trailing: _accountId == null ? const Icon(Icons.check_rounded) : null,
+              trailing: _accountId == null
+                  ? const Icon(Icons.check_rounded)
+                  : null,
               onTap: () => Navigator.pop(sheetContext),
             ),
             for (final account in accounts)
@@ -69,7 +71,8 @@ class _SimpleReportsPageState extends ConsumerState<SimpleReportsPage> {
     final history = ref.watch(
       transactionHistoryProvider(const TransactionHistoryFilter()),
     );
-    final accounts = ref.watch(allAccountsProvider).valueOrNull ?? const <AccountRow>[];
+    final accounts =
+        ref.watch(allAccountsProvider).valueOrNull ?? const <AccountRow>[];
     final hidden = ref.watch(amountsHiddenProvider);
     final scheme = Theme.of(context).colorScheme;
 
@@ -84,14 +87,17 @@ class _SimpleReportsPageState extends ConsumerState<SimpleReportsPage> {
         ),
       ),
       data: (items) {
-        final dates = items.map((item) => item.transaction.transactionDate).toList();
+        final dates = items
+            .map((item) => item.transaction.transactionDate)
+            .toList();
         dates.sort();
         final range = switch (_period) {
           SimpleReportPeriod.month => SimpleReportPeriodRange.month(anchor),
           SimpleReportPeriod.year => SimpleReportPeriodRange.year(anchor),
-          SimpleReportPeriod.allTime => dates.isEmpty
-              ? SimpleReportPeriodRange.month(today)
-              : SimpleReportPeriodRange.allTime(dates.first, today),
+          SimpleReportPeriod.allTime =>
+            dates.isEmpty
+                ? SimpleReportPeriodRange.month(today)
+                : SimpleReportPeriodRange.allTime(dates.first, today),
         };
         final filter = ReportFilter(range: range, accountId: _accountId);
         final data = ReportData.build(items, filter, today);
@@ -111,7 +117,12 @@ class _SimpleReportsPageState extends ConsumerState<SimpleReportsPage> {
             .firstOrNull;
 
         return ListView(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+            AppSpacing.md,
+          ),
           children: [
             Row(
               children: [
@@ -119,7 +130,11 @@ class _SimpleReportsPageState extends ConsumerState<SimpleReportsPage> {
                   child: OutlinedButton.icon(
                     onPressed: () => _chooseAccount(accounts),
                     icon: const Icon(Icons.account_balance_wallet_outlined),
-                    label: Text(accountName ?? 'All accounts', maxLines: 1, overflow: TextOverflow.ellipsis),
+                    label: Text(
+                      accountName ?? 'All accounts',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
@@ -127,7 +142,10 @@ class _SimpleReportsPageState extends ConsumerState<SimpleReportsPage> {
                   tooltip: 'Export this report',
                   onPressed: () => context.push('/more/export'),
                   icon: const Icon(Icons.file_upload_outlined),
-                  constraints: const BoxConstraints.tightFor(width: AppSpacing.touchTarget, height: AppSpacing.touchTarget),
+                  constraints: const BoxConstraints.tightFor(
+                    width: AppSpacing.touchTarget,
+                    height: AppSpacing.touchTarget,
+                  ),
                 ),
               ],
             ),
@@ -136,7 +154,10 @@ class _SimpleReportsPageState extends ConsumerState<SimpleReportsPage> {
               options: const [
                 SegmentOption(value: SimpleReportPeriod.month, label: 'Month'),
                 SegmentOption(value: SimpleReportPeriod.year, label: 'Year'),
-                SegmentOption(value: SimpleReportPeriod.allTime, label: 'All time'),
+                SegmentOption(
+                  value: SimpleReportPeriod.allTime,
+                  label: 'All time',
+                ),
               ],
               selected: _period,
               onChanged: (period) => setState(() {
@@ -164,9 +185,11 @@ class _SimpleReportsPageState extends ConsumerState<SimpleReportsPage> {
                       height: AppSpacing.touchTarget,
                       child: IconButton(
                         tooltip: 'Previous ${_period.name}',
-                        onPressed: () => setState(() => _anchor = _period == SimpleReportPeriod.month
-                            ? SimpleReportPeriodRange.shiftMonth(anchor, -1)
-                            : SimpleReportPeriodRange.shiftYear(anchor, -1)),
+                        onPressed: () => setState(
+                          () => _anchor = _period == SimpleReportPeriod.month
+                              ? SimpleReportPeriodRange.shiftMonth(anchor, -1)
+                              : SimpleReportPeriodRange.shiftYear(anchor, -1),
+                        ),
                         icon: const Icon(Icons.chevron_left_rounded),
                       ),
                     ),
@@ -175,7 +198,9 @@ class _SimpleReportsPageState extends ConsumerState<SimpleReportsPage> {
                         child: Text(
                           _period == SimpleReportPeriod.month
                               ? _monthYear(anchor)
-                              : DateOnly.fromUtcEpochMilliseconds(anchor).year.toString(),
+                              : DateOnly.fromUtcEpochMilliseconds(
+                                  anchor,
+                                ).year.toString(),
                           style: AppTypography.sectionTitle,
                           maxLines: 1,
                           softWrap: false,
@@ -188,10 +213,24 @@ class _SimpleReportsPageState extends ConsumerState<SimpleReportsPage> {
                       height: AppSpacing.touchTarget,
                       child: IconButton(
                         tooltip: 'Next ${_period.name}',
-                        onPressed: SimpleReportPeriodRange.canAdvance(_period, anchor, today)
-                            ? () => setState(() => _anchor = _period == SimpleReportPeriod.month
-                                ? SimpleReportPeriodRange.shiftMonth(anchor, 1)
-                                : SimpleReportPeriodRange.shiftYear(anchor, 1))
+                        onPressed:
+                            SimpleReportPeriodRange.canAdvance(
+                              _period,
+                              anchor,
+                              today,
+                            )
+                            ? () => setState(
+                                () => _anchor =
+                                    _period == SimpleReportPeriod.month
+                                    ? SimpleReportPeriodRange.shiftMonth(
+                                        anchor,
+                                        1,
+                                      )
+                                    : SimpleReportPeriodRange.shiftYear(
+                                        anchor,
+                                        1,
+                                      ),
+                              )
                             : null,
                         icon: const Icon(Icons.chevron_right_rounded),
                       ),
@@ -207,41 +246,71 @@ class _SimpleReportsPageState extends ConsumerState<SimpleReportsPage> {
                   Text(
                     switch (_period) {
                       SimpleReportPeriod.month => 'Expenses this month',
-                      SimpleReportPeriod.year => 'Expenses in ${DateOnly.fromUtcEpochMilliseconds(anchor).year}',
+                      SimpleReportPeriod.year =>
+                        'Expenses in ${DateOnly.fromUtcEpochMilliseconds(anchor).year}',
                       SimpleReportPeriod.allTime => 'Expenses, all time',
                     },
-                    style: AppTypography.metadata.copyWith(color: scheme.onSurfaceVariant),
+                    style: AppTypography.metadata.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                   AmountText(
-                    hidden ? hiddenAmountMask : MoneyFormatter.formatPaise(data.expense),
+                    hidden
+                        ? hiddenAmountMask
+                        : MoneyFormatter.formatPaise(data.expense),
                     style: AppTypography.balance,
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   Divider(color: scheme.outlineVariant),
                   Row(
                     children: [
-                      Expanded(child: _SummaryAmount(label: 'Income', amount: data.income, color: scheme.positiveText, hidden: hidden)),
-                      Expanded(child: _SummaryAmount(label: 'Balance', amount: data.net, color: data.net < 0 ? scheme.negativeText : scheme.positiveText, hidden: hidden, signed: true)),
+                      Expanded(
+                        child: _SummaryAmount(
+                          label: 'Income',
+                          amount: data.income,
+                          color: scheme.positiveText,
+                          hidden: hidden,
+                        ),
+                      ),
+                      Expanded(
+                        child: _SummaryAmount(
+                          label: 'Balance',
+                          amount: data.net,
+                          color: data.net < 0
+                              ? scheme.negativeText
+                              : scheme.positiveText,
+                          hidden: hidden,
+                          signed: true,
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
                     'Balance = Income − Expenses.'
                     '${_period == SimpleReportPeriod.month ? " Last month's expenses were ${hidden ? hiddenAmountMask : MoneyFormatter.formatPaise(previousMonth.expense)}." : ''}',
-                    style: AppTypography.metadata.copyWith(color: scheme.onSurfaceVariant),
+                    style: AppTypography.metadata.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                   if (data.isEmpty) ...[
                     const SizedBox(height: AppSpacing.xs),
-                    Text('No transactions in this period.', style: AppTypography.supporting.copyWith(color: scheme.onSurfaceVariant)),
+                    Text(
+                      'No transactions in this period.',
+                      style: AppTypography.supporting.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
                   ],
                 ],
               ),
             ),
             const SizedBox(height: AppSpacing.md),
             TextButton(
-              onPressed: () => ref.read(reportsViewModeProvider.notifier).set('detailed'),
+              onPressed: () =>
+                  ref.read(reportsViewModeProvider.notifier).set('detailed'),
               child: const Text('Switch to detailed view'),
             ),
           ],
@@ -252,7 +321,13 @@ class _SimpleReportsPageState extends ConsumerState<SimpleReportsPage> {
 }
 
 class _SummaryAmount extends StatelessWidget {
-  const _SummaryAmount({required this.label, required this.amount, required this.color, required this.hidden, this.signed = false});
+  const _SummaryAmount({
+    required this.label,
+    required this.amount,
+    required this.color,
+    required this.hidden,
+    this.signed = false,
+  });
 
   final String label;
   final int amount;
@@ -267,15 +342,37 @@ class _SummaryAmount extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: AppTypography.metadata.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-        AmountText(hidden ? hiddenAmountMask : value, color: color, style: AppTypography.transactionAmount),
+        Text(
+          label,
+          style: AppTypography.metadata.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+        AmountText(
+          hidden ? hiddenAmountMask : value,
+          color: color,
+          style: AppTypography.transactionAmount,
+        ),
       ],
     );
   }
 }
 
 String _monthYear(int timestamp) {
-  const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const months = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
   final date = DateOnly.fromUtcEpochMilliseconds(timestamp);
   return '${months[date.month - 1]} ${date.year}';
 }

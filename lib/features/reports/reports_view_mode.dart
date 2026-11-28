@@ -10,9 +10,10 @@ final storedReportsViewModeProvider = StreamProvider<String?>((ref) {
       .watchValue(reportsViewModeSettingKey);
 });
 
-final reportsViewModeProvider = NotifierProvider<ReportsViewModeNotifier, String>(
-  ReportsViewModeNotifier.new,
-);
+final reportsViewModeProvider =
+    NotifierProvider<ReportsViewModeNotifier, String>(
+      ReportsViewModeNotifier.new,
+    );
 
 class ReportsViewModeNotifier extends Notifier<String> {
   @override

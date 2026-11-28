@@ -88,26 +88,29 @@ void main() {
   });
 
   group('SimpleReportPeriodRange', () {
-    test('builds calendar months, years, all-time ranges and previous month', () {
-      expect(
-        SimpleReportPeriodRange.month(_d(2027, 1, 15)),
-        DayRange(_d(2027, 1, 1), _d(2027, 1, 31)),
-      );
-      expect(
-        SimpleReportPeriodRange.year(_d(2027, 1, 15)),
-        DayRange(_d(2027, 1, 1), _d(2027, 12, 31)),
-      );
-      expect(
-        SimpleReportPeriodRange.allTime(_d(2024, 7, 19), _d(2026, 11, 11)),
-        DayRange(_d(2024, 7, 1), _d(2026, 11, 30)),
-      );
-      expect(
-        SimpleReportPeriodRange.month(
-          SimpleReportPeriodRange.shiftMonth(_d(2027, 1, 1), -1),
-        ),
-        DayRange(_d(2026, 12, 1), _d(2026, 12, 31)),
-      );
-    });
+    test(
+      'builds calendar months, years, all-time ranges and previous month',
+      () {
+        expect(
+          SimpleReportPeriodRange.month(_d(2027, 1, 15)),
+          DayRange(_d(2027, 1, 1), _d(2027, 1, 31)),
+        );
+        expect(
+          SimpleReportPeriodRange.year(_d(2027, 1, 15)),
+          DayRange(_d(2027, 1, 1), _d(2027, 12, 31)),
+        );
+        expect(
+          SimpleReportPeriodRange.allTime(_d(2024, 7, 19), _d(2026, 11, 11)),
+          DayRange(_d(2024, 7, 1), _d(2026, 11, 30)),
+        );
+        expect(
+          SimpleReportPeriodRange.month(
+            SimpleReportPeriodRange.shiftMonth(_d(2027, 1, 1), -1),
+          ),
+          DayRange(_d(2026, 12, 1), _d(2026, 12, 31)),
+        );
+      },
+    );
 
     test('limits forward navigation to the current calendar period', () {
       expect(

@@ -88,7 +88,8 @@ class ReportsPage extends ConsumerStatefulWidget {
 
 class _ReportsPageState extends ConsumerState<ReportsPage> {
   @override
-  Widget build(BuildContext context) => ref.watch(reportsViewModeProvider) == 'simple'
+  Widget build(BuildContext context) =>
+      ref.watch(reportsViewModeProvider) == 'simple'
       ? const SimpleReportsPage()
       : const _DetailedReportsPage();
 }
@@ -97,7 +98,8 @@ class _DetailedReportsPage extends ConsumerStatefulWidget {
   const _DetailedReportsPage();
 
   @override
-  ConsumerState<_DetailedReportsPage> createState() => _DetailedReportsPageState();
+  ConsumerState<_DetailedReportsPage> createState() =>
+      _DetailedReportsPageState();
 }
 
 class _DetailedReportsPageState extends ConsumerState<_DetailedReportsPage> {
@@ -240,7 +242,8 @@ class _DetailedReportsPageState extends ConsumerState<_DetailedReportsPage> {
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
-                onPressed: () => ref.read(reportsViewModeProvider.notifier).set('simple'),
+                onPressed: () =>
+                    ref.read(reportsViewModeProvider.notifier).set('simple'),
                 child: const Text('Try Simple view'),
               ),
             ),

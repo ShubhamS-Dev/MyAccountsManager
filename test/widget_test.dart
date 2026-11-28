@@ -1955,10 +1955,9 @@ void main() {
     tester,
   ) async {
     await seedExpense('Simple expense', 12345);
-    final incomeCategory =
-        await (testDatabase.select(testDatabase.categories)
-              ..where((row) => row.type.equals('income')))
-            .getSingle();
+    final incomeCategory = await (testDatabase.select(
+      testDatabase.categories,
+    )..where((row) => row.type.equals('income'))).getSingle();
     final now = DateTime.now();
     await TransactionsRepository(testDatabase).createTransaction(
       accountId: testAccount.id,
@@ -1994,7 +1993,9 @@ void main() {
     await pumpUntilFound(tester, find.text('Expenses this month'));
     expect(
       await tester.runAsync(
-        () => SettingsRepository(testDatabase).watchValue(reportsViewModeSettingKey).first,
+        () => SettingsRepository(
+          testDatabase,
+        ).watchValue(reportsViewModeSettingKey).first,
       ),
       'simple',
     );
@@ -2003,7 +2004,9 @@ void main() {
     await pumpUntilFound(tester, find.text('Include scheduled'));
     expect(
       await tester.runAsync(
-        () => SettingsRepository(testDatabase).watchValue(reportsViewModeSettingKey).first,
+        () => SettingsRepository(
+          testDatabase,
+        ).watchValue(reportsViewModeSettingKey).first,
       ),
       'detailed',
     );
