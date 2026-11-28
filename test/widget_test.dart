@@ -636,7 +636,35 @@ void main() {
     timeout: const Timeout(Duration(seconds: 30)),
   );
 
-  testWidgets('shows and interacts with the approved History controls', (
+  Future<List<TransactionHistoryItem>> createHistoryItems(
+    WidgetTester tester,
+    List<
+      ({
+        String categoryId,
+        String type,
+        int amountPaise,
+        DateTime date,
+        String note,
+      })
+    >
+    entries,
+  ) async {
+    final repository = TransactionsRepository(testDatabase);
+    for (final entry in entries) {
+      await repository.createTransaction(
+        accountId: testAccount.id,
+        categoryId: entry.categoryId,
+        type: entry.type,
+        amountPaise: entry.amountPaise,
+        transactionDate: DateOnly.toUtcEpochMilliseconds(entry.date),
+        note: entry.note,
+      );
+    }
+    return await tester.runAsync(() => repository.watchHistory().first) ??
+        <TransactionHistoryItem>[];
+  }
+
+  testWidgets('History month picker, search, filters and type controls work', (
     tester,
   ) async {
     await pumpApp(tester);
@@ -646,45 +674,46 @@ void main() {
     expect(find.text('Monthly overview'), findsOneWidget);
     expect(find.text('INCOME'), findsOneWidget);
     expect(find.text('EXPENSES'), findsOneWidget);
-    expect(find.byTooltip('Previous month'), findsOneWidget);
-    expect(find.byTooltip('Next month'), findsOneWidget);
-
-    final monthLabel = find.textContaining(RegExp(r'202[0-9]'));
-    expect(monthLabel, findsOneWidget);
-    final initialMonth = tester.widget<Text>(monthLabel).data;
-    await tester.tap(find.byTooltip('Previous month'));
-    await tester.pumpAndSettle();
-    expect(monthLabel, findsOneWidget);
-    expect(tester.widget<Text>(monthLabel).data, isNot(initialMonth));
-    await tester.tap(find.byTooltip('Next month'));
-    await tester.pumpAndSettle();
-    expect(tester.widget<Text>(monthLabel).data, initialMonth);
-
+    expect(find.byTooltip('Choose month'), findsOneWidget);
     expect(find.text('Search note, Account or amount'), findsOneWidget);
+    expect(find.text('Filter'), findsOneWidget);
+    expect(find.byTooltip('Open Trash'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Choose month'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose month'), findsOneWidget);
+    final otherMonth = DateTime.now().month == 1 ? 2 : 1;
+    await tester.tap(
+      find.byKey(ValueKey('history-month-${DateTime.now().year}-$otherMonth')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        '${otherMonth == 1 ? 'January' : 'February'} ${DateTime.now().year}',
+      ),
+      findsOneWidget,
+    );
+
     final searchField = find.byType(TextField);
     await tester.enterText(searchField, 'no matching search');
     await tester.pumpAndSettle();
     expect(find.byTooltip('Clear search'), findsOneWidget);
     expect(find.text('No matching transactions'), findsOneWidget);
+    expect(find.text('No transactions yet'), findsNothing);
     await tester.tap(find.byTooltip('Clear search'));
     await tester.pumpAndSettle();
 
     expect(find.text('All'), findsOneWidget);
     expect(find.text('Expense'), findsOneWidget);
-    expect(find.text('Income'), findsWidgets);
+    expect(find.text('Income'), findsOneWidget);
     await tester.tap(find.text('Expense'));
     await tester.pump(const Duration(milliseconds: 220));
-    await tester.tap(find.text('Income').last);
+    await tester.tap(find.text('Income'));
     await tester.pump(const Duration(milliseconds: 220));
     await tester.tap(find.text('All'));
     await tester.pump(const Duration(milliseconds: 220));
 
-    expect(find.text('Date, Account & Category filters'), findsOneWidget);
-    expect(find.byTooltip('Open Trash'), findsOneWidget);
-    expect(find.text('No transactions yet'), findsOneWidget);
-    expect(find.text('Add transaction'), findsOneWidget);
-
-    await tester.tap(find.text('Date, Account & Category filters'));
+    await tester.tap(find.text('Filter'));
     await tester.pumpAndSettle();
     expect(find.text('Filter transactions'), findsOneWidget);
     expect(find.text('Account'), findsOneWidget);
@@ -713,107 +742,315 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(accountChip, findsNothing);
-
-    await tester.tap(find.text('Date, Account & Category filters'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Clear'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Apply'));
-    await tester.pumpAndSettle();
     expect(find.text('No transactions yet'), findsOneWidget);
   }, timeout: const Timeout(Duration(seconds: 30)));
 
-  testWidgets(
-    'swiping a History row does not delete it; menu Trash and Undo work',
-    (tester) async {
-      final category =
-          await (testDatabase.select(testDatabase.categories)
-                ..where((row) => row.type.equals('expense'))
-                ..where((row) => row.name.equals('Food & Dining')))
-              .getSingle();
-      final transactionId = await TransactionsRepository(testDatabase)
-          .createTransaction(
-            accountId: testAccount.id,
-            categoryId: category.id,
-            type: 'expense',
-            amountPaise: 12500,
-            transactionDate: DateTime.now().millisecondsSinceEpoch,
-            note: 'Trash test transaction',
-          );
+  testWidgets('History projection resolves Groceries and Housing icons', (
+    tester,
+  ) async {
+    final items = await createHistoryItems(tester, [
+      (
+        categoryId: '10000000-0000-4000-8000-000000000002',
+        type: 'expense',
+        amountPaise: 12500,
+        date: DateTime.now(),
+        note: 'Groceries icon row',
+      ),
+      (
+        categoryId: '10000000-0000-4000-8000-000000000005',
+        type: 'expense',
+        amountPaise: 25000,
+        date: DateTime.now(),
+        note: 'Housing icon row',
+      ),
+    ]);
+    await pumpApp(tester, historyItems: items);
+    await openHistory(tester);
 
-      await pumpApp(tester, liveHistory: true);
-      await openHistory(tester);
-      await pumpUntilFound(tester, find.text('Trash test transaction'));
-      printOnFailure('step 1: History opened and transaction row appeared');
+    final groceries = items.singleWhere(
+      (item) => item.transaction.note == 'Groceries icon row',
+    );
+    final housing = items.singleWhere(
+      (item) => item.transaction.note == 'Housing icon row',
+    );
+    final groceriesRow = find.byKey(
+      ValueKey('history-row-${groceries.transaction.id}'),
+    );
+    final housingRow = find.byKey(
+      ValueKey('history-row-${housing.transaction.id}'),
+    );
+    final groceriesBadge = find.descendant(
+      of: groceriesRow,
+      matching: find.byType(CategoryIconBadge),
+    );
+    final housingBadge = find.descendant(
+      of: housingRow,
+      matching: find.byType(CategoryIconBadge),
+    );
+    expect(
+      find.descendant(
+        of: groceriesBadge,
+        matching: find.byIcon(Icons.shopping_basket_rounded),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: housingBadge,
+        matching: find.byIcon(Icons.home_rounded),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: groceriesBadge,
+        matching: find.byIcon(Icons.north_east_rounded),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: housingBadge,
+        matching: find.byIcon(Icons.north_east_rounded),
+      ),
+      findsNothing,
+    );
+  });
 
-      final row = find.byKey(ValueKey('transaction-row-$transactionId'));
-      expect(row, findsOneWidget);
-      expect(find.byType(Dismissible), findsNothing);
+  testWidgets('History groups Today and Yesterday with signed day net', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    final todayDate = DateTime(now.year, now.month, now.day);
+    final yesterday = todayDate.subtract(const Duration(days: 1));
+    final items = await createHistoryItems(tester, [
+      (
+        categoryId: '20000000-0000-4000-8000-000000000001',
+        type: 'income',
+        amountPaise: 50000,
+        date: todayDate,
+        note: 'Today income',
+      ),
+      (
+        categoryId: '10000000-0000-4000-8000-000000000002',
+        type: 'expense',
+        amountPaise: 12500,
+        date: todayDate,
+        note: 'Today expense',
+      ),
+      (
+        categoryId: '10000000-0000-4000-8000-000000000005',
+        type: 'expense',
+        amountPaise: 25000,
+        date: yesterday,
+        note: 'Yesterday expense',
+      ),
+      (
+        categoryId: '20000000-0000-4000-8000-000000000001',
+        type: 'income',
+        amountPaise: 5000,
+        date: yesterday,
+        note: 'Yesterday income',
+      ),
+    ]);
+    await pumpApp(tester, historyItems: items);
+    await openHistory(tester);
 
-      // A hard left fling used to trigger swipe-to-delete. It must now be inert.
-      await tester.fling(row, const Offset(-1000, 0), 2000);
-      await tester.pump(const Duration(milliseconds: 250));
-      await tester.pump(const Duration(milliseconds: 250));
-      expect(find.text('Trash test transaction'), findsOneWidget);
-      expect(find.text('Transaction moved to Trash'), findsNothing);
-      await tester.runAsync(() async {
-        final trashItems = await TransactionsRepository(
-          testDatabase,
-        ).watchTrash().first;
-        expect(trashItems, isEmpty);
-      });
-      printOnFailure('step 2: swipe left the row in place');
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('Yesterday'), findsOneWidget);
+    expect(find.text('+₹375'), findsOneWidget);
+    expect(find.text('-₹200'), findsOneWidget);
+    final todayKey = DateOnly.toUtcEpochMilliseconds(todayDate);
+    final yesterdayKey = DateOnly.toUtcEpochMilliseconds(yesterday);
+    expect(
+      tester
+          .widget<AmountText>(find.byKey(ValueKey('history-day-net-$todayKey')))
+          .color,
+      AppColors.positive,
+    );
+    expect(
+      tester
+          .widget<AmountText>(
+            find.byKey(ValueKey('history-day-net-$yesterdayKey')),
+          )
+          .color,
+      AppColors.negative,
+    );
+  });
 
-      // Delete through the overflow menu, which asks for confirmation.
-      await tester.tap(
-        find.descendant(
-          of: row,
-          matching: find.byTooltip('Transaction actions'),
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-      await tester.tap(find.text('Move to Trash').last);
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.text('Move to Trash?'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, 'Move to Trash'));
-      await tester.pump(const Duration(milliseconds: 250));
-      await pumpUntilFound(tester, find.text('Transaction moved to Trash'));
-      expect(find.text('Trash test transaction'), findsNothing);
-      printOnFailure('step 3: menu delete moved row to Trash');
+  testWidgets('History day cards keep rows visible and hit-testable', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    final todayDate = DateTime(now.year, now.month, now.day);
+    final entries =
+        <
+          ({
+            String categoryId,
+            String type,
+            int amountPaise,
+            DateTime date,
+            String note,
+          })
+        >[];
+    for (var day = 0; day < 7; day++) {
+      entries.add((
+        categoryId: '10000000-0000-4000-8000-000000000002',
+        type: 'expense',
+        amountPaise: 12500,
+        date: todayDate.subtract(Duration(days: day)),
+        note: 'History row $day',
+      ));
+    }
+    final items = await createHistoryItems(tester, entries);
+    await pumpApp(tester, historyItems: items);
+    // Exercise the actual phone-width layout, not the larger shared test view.
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(390, 844);
+    await openHistory(tester);
 
-      await tester.runAsync(() async {
-        final trashItems = await TransactionsRepository(
-          testDatabase,
-        ).watchTrash().first;
-        expect(trashItems, hasLength(1));
-        expect(trashItems.single.transaction.id, transactionId);
-        expect(trashItems.single.transaction.deletedAt, isNotNull);
-      });
+    expect(find.text('History row 0'), findsOneWidget);
+    final firstRow = find.text('History row 0');
+    expect(tester.getSize(firstRow).height, greaterThan(0));
+    expect(firstRow.hitTestable(), findsOneWidget);
+    await tester.drag(
+      find.byKey(const ValueKey('history-scroll-view')),
+      const Offset(0, -900),
+    );
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final fifthRow = find.text('History row 5');
+    final historyScrollable = find.descendant(
+      of: find.byKey(const ValueKey('history-scroll-view')),
+      matching: find.byType(Scrollable),
+    ).first;
+    await tester.scrollUntilVisible(
+      fifthRow,
+      250,
+      scrollable: historyScrollable,
+    );
+    expect(tester.getSize(fifthRow).height, greaterThan(0));
+    expect(fifthRow.hitTestable(), findsOneWidget);
+    await tester.tap(fifthRow);
+    await pumpUntilFound(tester, find.text('Transaction details'));
+  }, timeout: const Timeout(Duration(seconds: 30)));
 
-      // Let the snackbar finish sliding in before tapping its action.
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.text('Undo'), findsOneWidget);
-      await tester.tap(find.text('Undo'));
-      await pumpUntilFound(tester, find.text('Trash test transaction'));
-      expect(find.text('Trash test transaction'), findsOneWidget);
-      printOnFailure('step 4: History row returned after Undo');
+  testWidgets('History Top pill appears after scrolling and returns to top', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    final todayDate = DateTime(now.year, now.month, now.day);
+    final entries =
+        <
+          ({
+            String categoryId,
+            String type,
+            int amountPaise,
+            DateTime date,
+            String note,
+          })
+        >[];
+    for (var day = 0; day < 24; day++) {
+      entries.add((
+        categoryId: '10000000-0000-4000-8000-000000000002',
+        type: 'expense',
+        amountPaise: 12500,
+        date: todayDate.subtract(Duration(days: day)),
+        note: 'Top pill row $day',
+      ));
+    }
+    final items = await createHistoryItems(tester, entries);
+    await pumpApp(tester, historyItems: items);
+    await openHistory(tester);
 
-      await tester.runAsync(() async {
-        final restored = await (testDatabase.select(
-          testDatabase.transactions,
-        )..where((row) => row.id.equals(transactionId))).getSingle();
-        expect(restored.deletedAt, isNull);
-      });
+    await tester.drag(
+      find.byKey(const ValueKey('history-scroll-view')),
+      const Offset(0, -1600),
+    );
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final topPill = find.byKey(const ValueKey('history-top-pill'));
+    expect(topPill, findsOneWidget);
+    await tester.tap(topPill);
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(topPill, findsNothing);
+    expect(find.text('Monthly overview'), findsOneWidget);
+  }, timeout: const Timeout(Duration(seconds: 30)));
 
-      // Dispose the live Drift-backed History subscription before the test
-      // binding performs its pending-timer invariant check.
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump(const Duration(milliseconds: 1));
-    },
-    timeout: const Timeout(Duration(seconds: 30)),
-  );
+  testWidgets('History expense progress is empty when income is zero', (
+    tester,
+  ) async {
+    final items = await createHistoryItems(tester, [
+      (
+        categoryId: '10000000-0000-4000-8000-000000000002',
+        type: 'expense',
+        amountPaise: 25000,
+        date: DateTime.now(),
+        note: 'Only expense',
+      ),
+    ]);
+    await pumpApp(tester, historyItems: items);
+    await openHistory(tester);
+    final progress = tester.widget<LinearProgressIndicator>(
+      find.byKey(const ValueKey('history-expense-progress')),
+    );
+    expect(progress.value, 0);
+  });
+
+  testWidgets('History active search never shows first-run empty state', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await openHistory(tester);
+    await tester.enterText(
+      find.byType(TextField),
+      'no transaction can match this',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('No matching transactions'), findsOneWidget);
+    expect(find.text('No transactions yet'), findsNothing);
+    expect(find.text('Showing 0 of 0 transactions'), findsOneWidget);
+  }, timeout: const Timeout(Duration(seconds: 30)));
+
+  testWidgets('swiping a History row does not delete it', (tester) async {
+    final category =
+        await (testDatabase.select(testDatabase.categories)
+              ..where((row) => row.type.equals('expense'))
+              ..where((row) => row.name.equals('Food & Dining')))
+            .getSingle();
+    final transactionId = await TransactionsRepository(testDatabase)
+        .createTransaction(
+          accountId: testAccount.id,
+          categoryId: category.id,
+          type: 'expense',
+          amountPaise: 12500,
+          transactionDate: DateOnly.toUtcEpochMilliseconds(DateTime.now()),
+          note: 'Swipe remains inert',
+        );
+    await pumpApp(tester, liveHistory: true);
+    await openHistory(tester);
+    await pumpUntilFound(tester, find.text('Swipe remains inert'));
+    final row = find.byKey(ValueKey('history-row-$transactionId'));
+    expect(row, findsOneWidget);
+    expect(find.byType(Dismissible), findsNothing);
+    await tester.fling(row, const Offset(-1000, 0), 2000);
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Swipe remains inert'), findsOneWidget);
+    await tester.runAsync(() async {
+      final trash = await TransactionsRepository(
+        testDatabase,
+      ).watchTrash().first;
+      expect(trash, isEmpty);
+    });
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  }, timeout: const Timeout(Duration(seconds: 30)));
 
   testWidgets('tapping a History row opens Transaction details', (
     tester,
@@ -962,8 +1199,8 @@ void main() {
     await openHistory(tester);
     await pumpUntilFound(tester, find.text('Masked transaction'));
 
-    // Two summary cards and the row; no real figure anywhere.
-    expect(find.text(hiddenAmountMask), findsNWidgets(3));
+    // Income, expense, day-net and transaction amounts are all masked.
+    expect(find.text(hiddenAmountMask), findsNWidgets(4));
     expect(find.textContaining('125'), findsNothing);
     final semantics = tester.ensureSemantics();
     expect(find.bySemanticsLabel(RegExp('amount hidden')), findsWidgets);
@@ -971,8 +1208,8 @@ void main() {
 
     await tester.tap(find.text('Masked transaction'));
     await pumpUntilFound(tester, find.text('Transaction details'));
-    // History stays mounted under the pushed route: its 3 plus Details' 1.
-    expect(find.text(hiddenAmountMask), findsNWidgets(4));
+    // History stays mounted under the pushed route: its 4 plus Details' 1.
+    expect(find.text(hiddenAmountMask), findsNWidgets(5));
     expect(find.textContaining('125'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -1678,7 +1915,7 @@ void main() {
     expect(find.text('Monthly overview'), findsOneWidget);
     expect(find.text('Old dinner'), findsNothing);
 
-    await tester.tap(find.text('Date, Account & Category filters'));
+    await tester.tap(find.text('Filter'));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
