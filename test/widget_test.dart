@@ -274,13 +274,12 @@ void main() {
 
     // The account section is below the monthly summary and quick actions.
     // Scope scrolling to the Dashboard's vertical ListView in the IndexedStack.
-    final dashboardList = find.ancestor(
-      of: find.text('Your finances'),
-      matching: find.byWidgetPredicate(
-        (widget) =>
-            widget is ListView && widget.scrollDirection == Axis.vertical,
-      ),
-    );
+    final dashboardList = find
+        .byWidgetPredicate(
+          (widget) =>
+              widget is ListView && widget.scrollDirection == Axis.vertical,
+        )
+        .first;
     final dashboardScrollable = find.descendant(
       of: dashboardList,
       matching: find.byWidgetPredicate(

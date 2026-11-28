@@ -494,3 +494,14 @@ User approval: implement Phases 1–3 first; stop for user review before beginni
 - The Add Transaction amount-typing screenshot test timed out at 30 seconds after the preceding finder failures. No independent cause is established; it must be rechecked after the finder corrections.
 - The Add Account CTA assertion was already scoped to the no-active-Account `EmptyState` and did not fail in this run. The zero-income summary test also did not fail.
 - Corrective changes are confined to test scrollable selection. No production code was changed and no tests were removed or skipped.
+
+
+### Flutter validation run #434 — formatter auto-commit
+- Run #434 ([run](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46125378895)) passed Drift generation and generated-file verification. `dart format .` formatted `test/widget_test.dart` (one file); the workflow auto-committed it as `9e902f6` and started run #435. Analyze and Tests were skipped by the formatter handoff.
+
+### Flutter validation run #435 — Dashboard scroll finder RCA
+- Run #435 ([run](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46125509777)) passed Flutter 3.47.9 setup, Drift generation, generated-file verification, formatting, and Analyze. Only two widget tests failed.
+- The existing Dashboard test's `dashboardScrollable` finder was derived from the `Your finances` text. After scrolling that text offscreen, the ancestor finder no longer resolved the Dashboard ListView, so the second `scrollUntilVisible` call failed at `test/widget_test.dart:301`. Corrected it to use the first vertical ListView in the `IndexedStack` (the Dashboard list) and derive its vertical Scrollable once.
+- The Add Transaction amount-typing screenshot test timed out at 30 seconds later in the same run, after the Dashboard test failure. No independent cause is established; rerun after the Dashboard finder correction.
+- All History-specific tests passed in this run: the six-date-group visible/hit-testable row regression, Today/Yesterday day-card grouping and signed semantic nets, zero-income Expense progress, Top pill visibility/navigation, and search-active empty-state behavior. The Account Details scrolling test also passed.
+- No production code was changed in response. No tests were skipped or removed.
