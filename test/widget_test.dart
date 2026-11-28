@@ -1153,18 +1153,24 @@ void main() {
       expect(noteDecoration.filled, isFalse);
       expect(noteDecoration.fillColor, Colors.transparent);
       expect(noteDecoration.border, InputBorder.none);
+      printOnFailure('screenshot checkpoint 7: before toImage');
       final boundary = tester.renderObject<RenderRepaintBoundary>(
         find.byKey(const ValueKey('app-screenshot-boundary')),
       );
       final image = await boundary.toImage(pixelRatio: 2);
+      printOnFailure('screenshot checkpoint 8: toImage completed');
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      printOnFailure('screenshot checkpoint 9: toByteData completed');
       expect(bytes, isNotNull);
       final screenshot = File(
         'build/screenshots/add_transaction_amount_typing.png',
       );
       screenshot.parent.createSync(recursive: true);
+      printOnFailure('screenshot checkpoint 10: directory created');
       screenshot.writeAsBytesSync(bytes!.buffer.asUint8List());
+      printOnFailure('screenshot checkpoint 11: file written');
       image.dispose();
+      printOnFailure('screenshot checkpoint 12: image disposed');
     },
     timeout: const Timeout(Duration(seconds: 30)),
   );

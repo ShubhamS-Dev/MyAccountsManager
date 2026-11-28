@@ -522,3 +522,8 @@ User approval: implement Phases 1–3 first; stop for user review before beginni
 ### Flutter validation run #438 — screenshot filesystem follow-up
 - Run #438 ([run](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46126294380)) passed Flutter 3.47.9 setup, Drift generation, generated-file verification, formatting, and Analyze. The screenshot test still timed out at 30 seconds after moving asynchronous directory creation and file writing into `tester.runAsync`; this did not resolve the filesystem wait.
 - Next correction: keep screenshot rendering and PNG conversion unchanged, but use synchronous `Directory.createSync` and `File.writeAsBytesSync` for the test artifact. This avoids waiting on filesystem Futures in either FakeAsync or `tester.runAsync` and preserves the CI screenshot artifact.
+
+
+### Flutter validation run #439 — synchronous screenshot write follow-up
+- Run #439 ([run](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46126577080)) passed Flutter 3.47.9 setup, Drift generation, generated-file verification, formatting, and Analyze. The screenshot test still timed out at 30 seconds after replacing async filesystem Futures with synchronous `Directory.createSync` and `File.writeAsBytesSync`.
+- Since both async and synchronous file operations exhibit the same timeout, the exact stalled operation is not yet established. Added failure-only checkpoints immediately before/after `toImage`, `toByteData`, directory creation, file writing, and image disposal for the next run. The screenshot artifact and all assertions remain enabled.
