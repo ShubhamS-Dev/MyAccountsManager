@@ -937,6 +937,10 @@ void main() {
     expect(fifthRow.hitTestable(), findsOneWidget);
     await tester.tap(fifthRow);
     await pumpUntilFound(tester, find.text('Transaction details'));
+    // Details opens a Drift-backed transaction stream; close it before the
+    // widget-test binding checks for pending stream cleanup timers.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
   }, timeout: const Timeout(Duration(seconds: 30)));
 
   testWidgets('History Top pill appears after scrolling and returns to top', (
