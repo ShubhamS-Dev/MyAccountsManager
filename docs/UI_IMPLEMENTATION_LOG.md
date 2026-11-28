@@ -565,3 +565,26 @@ User approval: implement Phases 1–3 first; stop for user review before beginni
 - Run #445 ([run](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46129844175), commit `ac205079195c06a878dfdf3157810628c90a20dd`) passed Flutter 3.47.9 setup, Drift generation, generated-file verification, formatting, and Analyze. The full test suite still failed first in `Add Transaction amount display keeps 28px prominence and captures screenshot`, with a 30-second timeout at `test/widget_test.dart:1180` on the explicit `tester.pumpWidget(const SizedBox.shrink())` unmount. The same seven later Add Transaction failures are Guarded-function cascades.
 - Setting the amount controller directly avoided focusing the TextField, but did not remove the timeout. This falsifies the narrower claim that the blinking cursor alone explains the stuck unmount. No base-commit reproduction exists because this screenshot test was absent from #382. The production diff still needs to be treated as potentially relevant; the issue is not classified as unrelated or flaky.
 - The test still called `tester.testTextInput.hide()` and `FocusManager.instance.primaryFocus?.unfocus()` after controller-based rendering, despite never focusing the field. These unnecessary focus-manager operations are removed in the next test-only commit. This is a targeted isolation step, not a confirmed RCA. Full-suite validation remains required.
+
+
+
+### Flutter validation run #447 — isolated Add Transaction amount display failure
+- Run #447 ([run](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46140120786), commit `a7f2b9bc7db432ce3be567884caa1b0fff93950e`) ran only `flutter test --no-pub --plain-name "Add Transaction amount display" --reporter expanded --timeout 2m`. Flutter setup, Android scaffold verification, SQLite setup, dependency resolution, Drift generation, generated-file verification, formatting, and Analyze all passed.
+- The isolated test failed after 30 seconds at `test/widget_test.dart:1178`, awaiting `tester.pumpWidget(const SizedBox.shrink())`. The guarded-function conflict showed the same unmount was still pending when the generic `pumpApp` teardown attempted its own unmount. Because the failure reproduces when this is the only selected test, a previous widget test leaking state is ruled out.
+- The screenshot artifact was successfully uploaded. The timeout stack points to the unmount, not a failed typography or note-decoration assertion. The isolated failure did not justify increasing the timeout.
+
+### Flutter validation run #448 — screenshot capture outside FakeAsync
+- Run #448 ([run](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46140374163), commit `b3502f1ec865059e4c678b247ea469be3723551a`) again ran only the Add Transaction amount display test. All setup, Drift generation, generated-file verification, formatting, Analyze, and the isolated test passed (`+1: All tests passed!`).
+- The targeted test-only change wrapped the screenshot's `RenderRepaintBoundary.toImage`, PNG `toByteData`, synchronous file creation/write, and image disposal in `tester.runAsync`. The amount style, hint style, displayed value, note decoration, screenshot artifact, and all assertions remain enabled.
+- This establishes the practical cause and fix: screenshot engine/PNG work performed inside the widget test's FakeAsync zone left teardown's guarded `pumpWidget` pending; moving that capture block to `tester.runAsync` resolves the isolated test. No production widget, shared component, theme, or History implementation was changed for this fix.
+
+### Flutter validation run #449 — full-suite verification
+- Run #449 ([run](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46140537038), commit `e4f8dda691fa94f22f8bbd1c028ae98280360c3e`) restored the normal full-suite command `flutter test --no-pub --reporter expanded --timeout 2m`. Flutter setup, Android scaffold verification, SQLite setup, dependency resolution, Drift generation, generated-file verification, formatting, Analyze, and the full widget test suite all passed. Test output: `00:08 +57: All tests passed!`
+- All six History-focused tests passed individually in this full run:
+  1. `shows and interacts with the approved History controls`
+  2. `History rows remain visible and hit-testable across six date groups`
+  3. `groups rows into Today and Yesterday cards with signed semantic day nets`
+  4. `keeps Expense summary progress empty when monthly income is zero`
+  5. `shows the Top pill after scrolling and returns to the top`
+  6. `swiping a History row moves it to Trash and Undo restores it`
+- The isolated test command was temporary and has been reverted; the committed workflow again runs the complete widget test suite. Full-suite green verification is now established on #449.
