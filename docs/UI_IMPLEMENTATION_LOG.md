@@ -482,3 +482,15 @@ User approval: implement Phases 1–3 first; stop for user review before beginni
 - The Add Transaction amount-typing screenshot test timed out later in the same run after the History test timeouts. No independent root cause is established; it must be rechecked in the next full suite.
 - The Add Transaction no-active-Account test expected one `Add account` text globally but the `IndexedStack` also retains an Accounts-page CTA. Corrected by scoping the finder to the `EmptyState` associated with `No active accounts`.
 - No production code was changed in response to these test failures; the corrections are test finder/cleanup changes. No tests are skipped or removed.
+
+
+### Flutter validation run #432 — formatter auto-commit
+- Run #432 ([run](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46124863465)) passed Drift generation and generated-file verification. `dart format .` formatted `test/widget_test.dart` (one file, 12 insertions and 12 deletions); the workflow committed it as `bd2bb9f` and started run #433. Analyze and Tests were skipped by the formatter handoff.
+
+### Flutter validation run #433 — scrollable finder RCA
+- Run #433 ([run](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46125000339)) passed Flutter 3.47.9 setup, Drift generation, generated-file verification, formatting, and Analyze. Tests reported six failures; no production code failure was identified.
+- Two existing widget tests (Dashboard and Account Details) were accidentally changed to search for a `CustomScrollView`, but those pages use vertical `ListView`s. `scrollUntilVisible` therefore received a finder with no matching scrollable. Corrected each test to scope to the appropriate vertical ListView beneath its page content.
+- The three History scrolling tests found two scrollables under the History `CustomScrollView`: its vertical scroll view and the TextField's horizontal editable scroll view. Corrected the finder to require `Scrollable.axisDirection == AxisDirection.down`.
+- The Add Transaction amount-typing screenshot test timed out at 30 seconds after the preceding finder failures. No independent cause is established; it must be rechecked after the finder corrections.
+- The Add Account CTA assertion was already scoped to the no-active-Account `EmptyState` and did not fail in this run. The zero-income summary test also did not fail.
+- Corrective changes are confined to test scrollable selection. No production code was changed and no tests were removed or skipped.
