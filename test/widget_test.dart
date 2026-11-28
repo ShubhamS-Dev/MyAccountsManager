@@ -529,6 +529,64 @@ void main() {
     expect(find.text('No transactions yet'), findsOneWidget);
   }, timeout: const Timeout(Duration(seconds: 30)));
 
+  testWidgets(
+    'History rows remain visible and hit-testable across six date groups',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final category =
+          await (testDatabase.select(testDatabase.categories)
+                ..where((row) => row.type.equals('expense'))
+                ..where((row) => row.name.equals('Food & Dining')))
+              .getSingle();
+      final repository = TransactionsRepository(testDatabase);
+      final today = DateTime.now();
+      for (var day = 0; day < 6; day++) {
+        await repository.createTransaction(
+          accountId: testAccount.id,
+          categoryId: category.id,
+          type: 'expense',
+          amountPaise: 48600 + day,
+          transactionDate: DateTime.utc(
+            today.year,
+            today.month,
+            today.day - day,
+          ).millisecondsSinceEpoch,
+          note: 'Visible day $day transaction',
+        );
+      }
+
+      await pumpApp(tester, liveHistory: true);
+      await tester.tap(find.text('History').last);
+      await pumpUntilFound(tester, find.text('Visible day 0 transaction'));
+
+      final viewport = Rect.fromLTWH(0, 0, 390, 844);
+      for (var day = 0; day < 6; day++) {
+        final row = find.text('Visible day $day transaction');
+        await tester.scrollUntilVisible(
+          row,
+          160,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+
+        final rect = tester.getRect(row);
+        expect(rect.height, greaterThan(0));
+        expect(rect.overlaps(viewport), isTrue);
+        expect(row.hitTestable(), findsOneWidget);
+
+        // A vertical drag must reach the row and its parent scroll view;
+        // Dismissible is horizontal and must not consume this gesture.
+        await tester.drag(row, const Offset(0, -2));
+        await tester.pump();
+      }
+    },
+    timeout: const Timeout(Duration(seconds: 45)),
+  );
+
   testWidgets('swiping a History row moves it to Trash and Undo restores it', (
     tester,
   ) async {
