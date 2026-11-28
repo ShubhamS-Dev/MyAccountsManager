@@ -1112,11 +1112,13 @@ void main() {
       // Set the controller value directly so the TextField cursor does not
       // keep its repeating focus animation alive during screenshot teardown.
       const amount = '12,500.75';
-      tester.widget<TextFormField>(amountField).controller!.value =
-          const TextEditingValue(
-            text: amount,
-            selection: TextSelection.collapsed(offset: amount.length),
-          );
+      tester
+          .widget<TextFormField>(amountField)
+          .controller!
+          .value = const TextEditingValue(
+        text: amount,
+        selection: TextSelection.collapsed(offset: amount.length),
+      );
       await tester.pump(const Duration(milliseconds: 200));
 
       // TextFormField is a FormField wrapper; its visual text style and
