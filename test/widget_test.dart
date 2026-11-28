@@ -591,7 +591,11 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(CustomScrollView),
-          matching: find.byWidgetPredicate((widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Scrollable &&
+                widget.axisDirection == AxisDirection.down,
+          ),
         ),
         findsOneWidget,
       );
@@ -604,7 +608,11 @@ void main() {
           160,
           scrollable: find.descendant(
             of: find.byType(CustomScrollView),
-            matching: find.byWidgetPredicate((widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Scrollable &&
+                  widget.axisDirection == AxisDirection.down,
+            ),
           ),
         );
         await tester.pumpAndSettle();
@@ -679,7 +687,11 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(CustomScrollView),
-          matching: find.byWidgetPredicate((widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Scrollable &&
+                widget.axisDirection == AxisDirection.down,
+          ),
         ),
         findsOneWidget,
       );
@@ -732,7 +744,11 @@ void main() {
         160,
         scrollable: find.descendant(
           of: find.byType(CustomScrollView),
-          matching: find.byWidgetPredicate((widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Scrollable &&
+                widget.axisDirection == AxisDirection.down,
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -834,7 +850,11 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(CustomScrollView),
-        matching: find.byWidgetPredicate((widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Scrollable &&
+              widget.axisDirection == AxisDirection.down,
+        ),
       ),
       findsOneWidget,
     );
@@ -845,7 +865,11 @@ void main() {
       180,
       scrollable: find.descendant(
         of: find.byType(CustomScrollView),
-        matching: find.byWidgetPredicate((widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Scrollable &&
+              widget.axisDirection == AxisDirection.down,
+        ),
       ),
     );
     await tester.pumpAndSettle();
