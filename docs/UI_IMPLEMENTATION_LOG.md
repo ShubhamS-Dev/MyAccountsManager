@@ -511,3 +511,9 @@ User approval: implement Phases 1–3 first; stop for user review before beginni
 - Run #436 ([run](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46125786903)) passed Flutter 3.47.9 setup, Drift generation, generated-file verification, formatting, and Analyze. The Dashboard scroll test passed after replacing the offscreen-anchor-based finder with a stable first vertical ListView finder.
 - All History-specific tests passed again, including six-day-group visibility/hit-testing, Today/Yesterday grouping and semantic day nets, zero-income progress, Top pill, and search-active empty state.
 - The only remaining failure was the existing Add Transaction amount-typing screenshot test, which timed out at 30 seconds. Added failure-only checkpoints around app setup, form opening, amount entry, style assertions, `RenderRepaintBoundary.toImage`, byte conversion, and file writing to isolate the stalled await in the next CI run. The screenshot test remains enabled and unchanged in its assertions.
+
+
+### Flutter validation run #437 — screenshot filesystem async RCA
+- Run #437 ([run](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46126033130)) passed Flutter 3.47.9 setup, Drift generation, generated-file verification, formatting, and Analyze. All History tests passed again.
+- Failure-only checkpoints showed `RenderRepaintBoundary.toImage` and PNG `toByteData` both completed. The 30-second timeout occurred afterward while creating the screenshot directory / writing the PNG from the widget test's FakeAsync zone.
+- Corrective test change: perform only `Directory.create` and `File.writeAsBytes` inside `tester.runAsync`. The screenshot capture, amount typography assertions, note decoration assertions, and screenshot artifact remain intact; no test is skipped or weakened.
