@@ -12,6 +12,10 @@
 - History swipe-to-delete remains disabled. Transaction Details remains the deletion entry point with the existing soft-delete and Undo flow.
 - Added History widget regression coverage for seeded category icon mapping, day grouping/net signs, row visibility, Top pill, zero-income progress and active-search empty states.
 - No global typography token changes, new packages, Drift schema changes, or changes to Home, Accounts, Add Transaction or MyKhata.
+### Reports Simple view foundation (2026-11-29)
+- Added the saved `reports.view_mode` preference, defaulting to the existing Detailed view, plus entry and return actions.
+- Added the Simple view's account selection, Month / Year / All time navigation, export shortcut, and shared ReportData summary with amount hiding.
+- Added period range helper coverage and documented the Reports views and deferred follow-up work. No schema or package change.
 
 ### Category icons on all transaction rows (2026-11-13)
 - Added the `Rental Income` resolver alias for seeded categories whose icon key is null.

@@ -17,6 +17,8 @@ import '../../../core/time/today_provider.dart';
 import '../../accounts/accounts_providers.dart';
 import '../../transactions/transactions_providers.dart';
 import '../domain/report.dart';
+import '../reports_view_mode.dart';
+import 'simple_reports_page.dart';
 
 /// Categorical slots, validated for colour-blind separation on the app's
 /// light and dark surfaces. Light slots 3-5 sit under 3:1 contrast, so the
@@ -85,6 +87,20 @@ class ReportsPage extends ConsumerStatefulWidget {
 }
 
 class _ReportsPageState extends ConsumerState<ReportsPage> {
+  @override
+  Widget build(BuildContext context) => ref.watch(reportsViewModeProvider) == 'simple'
+      ? const SimpleReportsPage()
+      : const _DetailedReportsPage();
+}
+
+class _DetailedReportsPage extends ConsumerStatefulWidget {
+  const _DetailedReportsPage();
+
+  @override
+  ConsumerState<_DetailedReportsPage> createState() => _DetailedReportsPageState();
+}
+
+class _DetailedReportsPageState extends ConsumerState<_DetailedReportsPage> {
   ReportFilter? _filter;
   var _showNet = false;
 
@@ -221,6 +237,13 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
             112,
           ),
           children: [
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => ref.read(reportsViewModeProvider.notifier).set('simple'),
+                child: const Text('Try Simple view'),
+              ),
+            ),
             // Filters sit in one row above every chart they drive.
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,

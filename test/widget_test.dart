@@ -27,11 +27,14 @@ import 'package:my_accounts_manager/features/my_khata/khata_providers.dart';
 import 'package:my_accounts_manager/features/notifications/data/notification_preferences.dart';
 import 'package:my_accounts_manager/features/notifications/notifications_providers.dart';
 import 'package:my_accounts_manager/features/reports/presentation/reports_page.dart';
+import 'package:my_accounts_manager/features/reports/reports_view_mode.dart';
 import 'package:my_accounts_manager/features/settings/settings_providers.dart';
 import 'package:my_accounts_manager/features/transactions/data/transactions_repository.dart';
 import 'package:my_accounts_manager/features/transactions/presentation/add_transaction_page.dart';
 import 'package:my_accounts_manager/features/transactions/presentation/transaction_list_tile.dart';
 import 'package:my_accounts_manager/features/transactions/transactions_providers.dart';
+import 'package:my_accounts_manager/core/time/today_provider.dart';
+import 'package:my_accounts_manager/features/settings/data/settings_repository.dart';
 
 late AppDatabase testDatabase;
 late AccountRow testAccount;
@@ -74,6 +77,7 @@ void main() {
     TransactionsRepository? repository,
     List<KhataPersonSummary> khataPeople = const [],
     bool amountsHidden = false,
+    int? today,
   }) async {
     final categoryRows = includeCategories
         ? await tester.runAsync(
@@ -113,6 +117,10 @@ void main() {
             storedAmountsHiddenProvider.overrideWith(
               (ref) => Stream.value(amountsHidden),
             ),
+            storedReportsViewModeProvider.overrideWith(
+              (ref) => Stream.value(null),
+            ),
+            if (today != null) todayProvider.overrideWithValue(today),
             budgetSettingsProvider.overrideWith(
               (ref) => Stream.value(const BudgetSettings()),
             ),
@@ -1942,6 +1950,80 @@ void main() {
       note: note,
     );
   }
+
+  testWidgets('Reports defaults to Detailed and Simple summary switches back', (
+    tester,
+  ) async {
+    await seedExpense('Simple expense', 12345);
+    final incomeCategory =
+        await (testDatabase.select(testDatabase.categories)
+              ..where((row) => row.type.equals('income')))
+            .getSingle();
+    final now = DateTime.now();
+    await TransactionsRepository(testDatabase).createTransaction(
+      accountId: testAccount.id,
+      categoryId: incomeCategory.id,
+      type: 'income',
+      amountPaise: 50000,
+      transactionDate: DateOnly.toUtcEpochMilliseconds(now),
+      note: 'Simple income',
+    );
+    final items = await tester.runAsync(
+      () => TransactionsRepository(testDatabase).watchHistory().first,
+    );
+    await pumpApp(tester, historyItems: items);
+    await tester.tap(find.text('Reports').last);
+    await pumpUntilFound(tester, find.byType(ReportsPage));
+    await pumpUntilFound(tester, find.text('Try Simple view'));
+    expect(find.text('Include scheduled'), findsOneWidget);
+
+    await tester.tap(find.text('Try Simple view'));
+    await pumpUntilFound(tester, find.text('Switch to detailed view'));
+    expect(find.text('Month'), findsOneWidget);
+    expect(find.text('Year'), findsOneWidget);
+    expect(find.text('All time'), findsOneWidget);
+    expect(find.text('Expenses this month'), findsOneWidget);
+    expect(find.text('₹123.45'), findsOneWidget);
+    expect(find.text('₹500'), findsOneWidget);
+    expect(find.text('+₹376.55'), findsOneWidget);
+    await tester.tap(find.text('Year'));
+    await pumpUntilFound(tester, find.textContaining('Expenses in '));
+    await tester.tap(find.text('All time'));
+    await pumpUntilFound(tester, find.text('Expenses, all time'));
+    await tester.tap(find.text('Month'));
+    await pumpUntilFound(tester, find.text('Expenses this month'));
+    expect(
+      await tester.runAsync(
+        () => SettingsRepository(testDatabase).watchValue(reportsViewModeSettingKey).first,
+      ),
+      'simple',
+    );
+
+    await tester.tap(find.text('Switch to detailed view'));
+    await pumpUntilFound(tester, find.text('Include scheduled'));
+    expect(
+      await tester.runAsync(
+        () => SettingsRepository(testDatabase).watchValue(reportsViewModeSettingKey).first,
+      ),
+      'detailed',
+    );
+  }, timeout: const Timeout(Duration(seconds: 30)));
+
+  testWidgets('Simple Reports masks all monetary values when hidden', (
+    tester,
+  ) async {
+    await seedExpense('Hidden report expense', 12345);
+    final items = await tester.runAsync(
+      () => TransactionsRepository(testDatabase).watchHistory().first,
+    );
+    await pumpApp(tester, historyItems: items, amountsHidden: true);
+    await tester.tap(find.text('Reports').last);
+    await pumpUntilFound(tester, find.text('Try Simple view'));
+    await tester.tap(find.text('Try Simple view'));
+    await pumpUntilFound(tester, find.text('Switch to detailed view'));
+    expect(find.text(hiddenAmountMask), findsWidgets);
+    expect(find.text('₹123.45'), findsNothing);
+  }, timeout: const Timeout(Duration(seconds: 30)));
 
   testWidgets('History filters by a date range and returns to months', (
     tester,
