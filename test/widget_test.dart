@@ -1175,8 +1175,6 @@ void main() {
       screenshot.parent.createSync(recursive: true);
       screenshot.writeAsBytesSync(bytes!.buffer.asUint8List());
       image.dispose();
-      tester.testTextInput.hide();
-      FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 1));
     },
