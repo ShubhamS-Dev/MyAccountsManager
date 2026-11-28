@@ -14,6 +14,7 @@ import '../../../core/time/today_provider.dart';
 import '../../accounts/accounts_providers.dart';
 import '../data/transactions_repository.dart';
 import '../transactions_providers.dart';
+import 'transaction_copy_actions.dart';
 
 /// History as a full page, opened from Home and from Reports drill-downs.
 class HistoryScreen extends StatelessWidget {
@@ -442,6 +443,13 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                   item.transaction.transactionDate <= monthThrough,
             )
             .toList();
+        final timeScopedCount = items
+            .where(
+              (item) =>
+                  item.transaction.transactionDate >= from &&
+                  item.transaction.transactionDate <= through,
+            )
+            .length;
         var income = 0, expense = 0, scheduledCount = 0;
         for (final item in monthItems) {
           if (isScheduledDate(item.transaction.transactionDate, today)) {
@@ -570,7 +578,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                         if (_hasFilters) ...[
                           const SizedBox(height: AppSpacing.sm),
                           Text(
-                            'Showing ${filtered.length} of ${monthItems.length} transactions',
+                            'Showing ${filtered.length} of $timeScopedCount transactions',
                             style: AppTypography.metadata.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
@@ -737,6 +745,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                           label: _dayLabel(entry.key, today),
                           items: entry.value,
                           hidden: hidden,
+                          today: today,
                         ),
                       ),
                     ),
@@ -952,11 +961,13 @@ class _DayCard extends StatelessWidget {
     required this.label,
     required this.items,
     required this.hidden,
+    required this.today,
   });
   final int day;
   final String label;
   final List<TransactionHistoryItem> items;
   final bool hidden;
+  final int today;
   @override
   Widget build(BuildContext context) {
     var net = 0;
@@ -1005,6 +1016,10 @@ class _DayCard extends StatelessWidget {
               key: ValueKey('history-row-${items[i].transaction.id}'),
               item: items[i],
               hidden: hidden,
+              scheduled: isScheduledDate(
+                items[i].transaction.transactionDate,
+                today,
+              ),
             ),
           ],
         ],
@@ -1013,16 +1028,18 @@ class _DayCard extends StatelessWidget {
   }
 }
 
-class _HistoryTransactionRow extends StatelessWidget {
+class _HistoryTransactionRow extends ConsumerWidget {
   const _HistoryTransactionRow({
     required this.item,
     required this.hidden,
+    required this.scheduled,
     super.key,
   });
   final TransactionHistoryItem item;
   final bool hidden;
+  final bool scheduled;
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final t = item.transaction;
     final income = t.type == 'income';
@@ -1060,13 +1077,32 @@ class _HistoryTransactionRow extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        '${item.categoryName} · ${item.accountName}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.metadata.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
+                      Row(
+                        children: [
+                          if (scheduled) ...[
+                            const ScheduledBadge(),
+                            const SizedBox(width: AppSpacing.xs),
+                          ],
+                          if (t.recurringRuleId != null) ...[
+                            Icon(
+                              Icons.repeat_rounded,
+                              size: 14,
+                              semanticLabel: 'Recurring',
+                              color: scheme.primary,
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                          ],
+                          Expanded(
+                            child: Text(
+                              '${item.categoryName} · ${item.accountName}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.metadata.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -1078,6 +1114,44 @@ class _HistoryTransactionRow extends StatelessWidget {
                       : '${income ? '+' : '-'}${MoneyFormatter.formatPaise(t.amountPaise ~/ 100 * 100)}',
                   color: income ? scheme.positiveText : scheme.negativeText,
                 ),
+                PopupMenuButton<String>(
+                  tooltip: 'Transaction actions',
+                  onSelected: (action) {
+                    switch (action) {
+                      case 'edit':
+                        context.push('/transaction/${t.id}/edit');
+                      case 'duplicate':
+                        duplicateTransaction(
+                          context,
+                          ref,
+                          transactionId: t.id,
+                          accountId: t.accountId,
+                        );
+                      case 'copy':
+                        copyTransactionAsNew(context, t.id);
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: 'edit',
+                      child: _MenuLabel(Icons.edit_outlined, 'Edit'),
+                    ),
+                    PopupMenuItem(
+                      value: 'duplicate',
+                      child: _MenuLabel(
+                        Icons.control_point_duplicate_rounded,
+                        'Duplicate',
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'copy',
+                      child: _MenuLabel(
+                        Icons.content_copy_rounded,
+                        'Copy as new',
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -1085,6 +1159,26 @@ class _HistoryTransactionRow extends StatelessWidget {
       ),
     );
   }
+}
+
+class _MenuLabel extends StatelessWidget {
+  const _MenuLabel(this.icon, this.label);
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Icon(
+        icon,
+        size: 20,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+      const SizedBox(width: AppSpacing.sm + 4),
+      Text(label),
+    ],
+  );
 }
 
 class _TypeSegment extends StatelessWidget {

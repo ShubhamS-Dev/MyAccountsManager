@@ -1019,6 +1019,40 @@ void main() {
     expect(find.text('Showing 0 of 0 transactions'), findsOneWidget);
   }, timeout: const Timeout(Duration(seconds: 30)));
 
+  testWidgets('History filtered count uses the selected date range', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final previousMonth = DateTime(now.year, now.month - 1, 1);
+    final items = await createHistoryItems(tester, [
+      (
+        categoryId: '10000000-0000-4000-8000-000000000002',
+        type: 'expense',
+        amountPaise: 12500,
+        date: today,
+        note: 'Current month transaction',
+      ),
+      (
+        categoryId: '10000000-0000-4000-8000-000000000002',
+        type: 'expense',
+        amountPaise: 25000,
+        date: previousMonth,
+        note: 'Previous month transaction',
+      ),
+    ]);
+    await pumpApp(tester, historyItems: items);
+    final from = DateOnly.toUtcEpochMilliseconds(previousMonth);
+    final through = DateOnly.toUtcEpochMilliseconds(today);
+    appRouter.go('/history?from=$from&through=$through');
+    await pumpUntilFound(tester, find.text('Search note, Account or amount'));
+
+    await tester.enterText(find.byType(TextField), 'no matching transaction');
+    await tester.pump();
+
+    expect(find.text('Showing 0 of 2 transactions'), findsOneWidget);
+  }, timeout: const Timeout(Duration(seconds: 30)));
+
   testWidgets('swiping a History row does not delete it', (tester) async {
     final category =
         await (testDatabase.select(testDatabase.categories)
