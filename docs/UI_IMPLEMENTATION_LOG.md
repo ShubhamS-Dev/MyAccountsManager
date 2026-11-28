@@ -533,3 +533,9 @@ User approval: implement Phases 1–3 first; stop for user review before beginni
 - Run #440 ([run](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46126837315)) passed Flutter 3.47.9 setup, Drift generation, generated-file verification, formatting, and Analyze. The only test failure remained the Add Transaction amount-typing screenshot test.
 - Checkpoints proved `toImage`, PNG `toByteData`, directory creation, synchronous PNG writing, and `image.dispose` all completed. The timeout occurred afterward in the `pumpApp` teardown (`pumpWidget` / `pump`) while the amount TextField was still focused.
 - Corrective test cleanup: hide the test text input, unfocus the primary focus, settle the focus/keyboard transition, explicitly unmount the widget tree, and pump 1ms before the test exits. Screenshot generation and all visual assertions remain intact.
+
+
+### Flutter validation run #441 — continuous cursor animation RCA
+- Run #441 ([run](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46127061651)) passed Flutter 3.47.9 setup, Drift generation, generated-file verification, formatting, and Analyze. The screenshot test still timed out, while all other tests passed.
+- The checkpoint trace showed the timeout occurred at `pumpAndSettle` after hiding the test keyboard and unfocusing the amount TextField. The focused TextField cursor animation continuously schedules frames, so `pumpAndSettle` cannot reach quiescence.
+- Corrective test change: replace `pumpAndSettle` with a bounded 300ms pump, then explicitly unmount the form and pump 1ms. Screenshot generation and visual assertions remain unchanged.
