@@ -269,7 +269,8 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
   Future<void> _selectJumpDate() async {
     final selected = await showDatePicker(
       context: context,
-      initialDate: _month.year == DateTime.now().year &&
+      initialDate:
+          _month.year == DateTime.now().year &&
               _month.month == DateTime.now().month
           ? DateTime.now()
           : DateTime(_month.year, _month.month, 1),
@@ -292,10 +293,12 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
     if (!_scrollController.hasClients) return;
     final targetIndex = dayKeys.indexOf(dayKey);
     if (targetIndex < 0) return;
-    final precedingExtent = dayKeys.take(targetIndex).fold<double>(
-      0,
-      (extent, key) => extent + 58 + (groups[key]!.length * 62) + 10,
-    );
+    final precedingExtent = dayKeys
+        .take(targetIndex)
+        .fold<double>(
+          0,
+          (extent, key) => extent + 58 + (groups[key]!.length * 62) + 10,
+        );
     final estimatedOffset = 350 + precedingExtent;
     var position = _scrollController.position;
     await _scrollController.animateTo(
@@ -322,10 +325,11 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
       if (builtIndexes.isEmpty) return;
       position = _scrollController.position;
       final direction = targetIndex > builtIndexes.last ? 1 : -1;
-      final nextOffset = (_scrollController.offset +
-              (position.viewportDimension * 0.8 * direction))
-          .clamp(0.0, position.maxScrollExtent)
-          .toDouble();
+      final nextOffset =
+          (_scrollController.offset +
+                  (position.viewportDimension * 0.8 * direction))
+              .clamp(0.0, position.maxScrollExtent)
+              .toDouble();
       if (nextOffset == _scrollController.offset) return;
       await _scrollController.animateTo(
         nextOffset,
@@ -403,14 +407,11 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
         final groups = <int, List<TransactionHistoryItem>>{};
         for (final item in filtered) {
           final dayKey = DateOnly.toUtcEpochMilliseconds(
-            DateOnly.fromUtcEpochMilliseconds(
-              item.transaction.transactionDate,
-            ),
+            DateOnly.fromUtcEpochMilliseconds(item.transaction.transactionDate),
           );
           groups.putIfAbsent(dayKey, () => []).add(item);
         }
-        final dayKeys = groups.keys.toList()
-          ..sort((a, b) => b.compareTo(a));
+        final dayKeys = groups.keys.toList()..sort((a, b) => b.compareTo(a));
         final categories =
             items.map((item) => item.categoryName).toSet().toList()..sort();
         final accountRows = accountsAsync.valueOrNull ?? const <AccountRow>[];
@@ -543,10 +544,11 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                             IconButton.filledTonal(
                               tooltip: 'Account & Category filters',
                               onPressed: accountsAsync.when(
-                                data: (rows) => () => _openFilters(
-                                  accounts: rows,
-                                  categories: categories,
-                                ),
+                                data: (rows) =>
+                                    () => _openFilters(
+                                      accounts: rows,
+                                      categories: categories,
+                                    ),
                                 loading: () => null,
                                 error: (error, stack) => null,
                               ),
@@ -628,17 +630,14 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                     child: items.isEmpty && !_hasFilters
                         ? EmptyState(
                             title: 'No transactions yet',
-                            message:
-                                'Start tracking your income and expenses.',
+                            message: 'Start tracking your income and expenses.',
                             icon: Icons.receipt_long_rounded,
                             actionLabel: 'Add transaction',
-                            onAction: () =>
-                                context.push('/transaction/new'),
+                            onAction: () => context.push('/transaction/new'),
                           )
                         : EmptyState(
                             title: 'No matching transactions',
-                            message:
-                                'Try clearing your filters or search.',
+                            message: 'Try clearing your filters or search.',
                             icon: Icons.filter_alt_off_rounded,
                             actionLabel: 'Clear filters',
                             onAction: () => setState(() {
@@ -686,9 +685,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                       },
                     ),
                   ),
-                const SliverToBoxAdapter(
-                  child: SizedBox(height: 100),
-                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 100)),
               ],
             ),
             if (_showTopButton)
@@ -966,7 +963,8 @@ class _DayCard extends StatelessWidget {
         : DateOnly.format(dayKey);
     final dayNet = items.fold<int>(
       0,
-      (total, item) => total +
+      (total, item) =>
+          total +
           (item.transaction.type == 'income'
               ? item.transaction.amountPaise
               : -item.transaction.amountPaise),
@@ -1011,8 +1009,7 @@ class _DayCard extends StatelessWidget {
               ),
             ),
             for (var index = 0; index < items.length; index++) ...[
-              if (index > 0)
-                Divider(height: 1, color: scheme.outlineVariant),
+              if (index > 0) Divider(height: 1, color: scheme.outlineVariant),
               _HistoryRow(
                 item: items[index],
                 onTap: () => onTap(items[index]),
@@ -1084,11 +1081,7 @@ class _HistoryRow extends StatelessWidget {
                     color: semanticColor.withValues(alpha: .12),
                     borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
-                  child: Icon(
-                    categoryIcon,
-                    size: 18,
-                    color: semanticColor,
-                  ),
+                  child: Icon(categoryIcon, size: 18, color: semanticColor),
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
@@ -1167,7 +1160,11 @@ class _TopPill extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.arrow_upward_rounded, size: 16, color: scheme.onPrimary),
+              Icon(
+                Icons.arrow_upward_rounded,
+                size: 16,
+                color: scheme.onPrimary,
+              ),
               const SizedBox(width: AppSpacing.xs),
               Text(
                 'Top',

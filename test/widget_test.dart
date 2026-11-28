@@ -594,8 +594,8 @@ void main() {
         today.month,
         today.day,
       ).millisecondsSinceEpoch;
-      final yesterdayTimestamp = todayTimestamp -
-          const Duration(days: 1).inMilliseconds;
+      final yesterdayTimestamp =
+          todayTimestamp - const Duration(days: 1).inMilliseconds;
       final expenseCategory =
           await (testDatabase.select(testDatabase.categories)
                 ..where((row) => row.type.equals('expense'))
@@ -641,7 +641,10 @@ void main() {
         ValueKey('history-day-card-$todayTimestamp'),
       );
       expect(todayCard, findsOneWidget);
-      expect(find.descendant(of: todayCard, matching: find.text('Today')), findsOneWidget);
+      expect(
+        find.descendant(of: todayCard, matching: find.text('Today')),
+        findsOneWidget,
+      );
       expect(
         find.descendant(
           of: todayCard,
@@ -683,10 +686,7 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(
-        find.descendant(
-          of: yesterdayCard,
-          matching: find.text('Yesterday'),
-        ),
+        find.descendant(of: yesterdayCard, matching: find.text('Yesterday')),
         findsOneWidget,
       );
       expect(
@@ -725,7 +725,11 @@ void main() {
         categoryId: category.id,
         type: 'expense',
         amountPaise: 125000,
-        transactionDate: DateTime.utc(now.year, now.month, now.day).millisecondsSinceEpoch,
+        transactionDate: DateTime.utc(
+          now.year,
+          now.month,
+          now.day,
+        ).millisecondsSinceEpoch,
         note: 'Expense without income',
       );
 
@@ -785,10 +789,7 @@ void main() {
     await tester.tap(find.text('Top'));
     await tester.pumpAndSettle();
     expect(find.text('Top'), findsNothing);
-    expect(
-      tester.getTopLeft(find.text('Monthly overview')).dy,
-      lessThan(200),
-    );
+    expect(tester.getTopLeft(find.text('Monthly overview')).dy, lessThan(200));
   }, timeout: const Timeout(Duration(seconds: 45)));
 
   testWidgets('swiping a History row moves it to Trash and Undo restores it', (
