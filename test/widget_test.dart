@@ -1166,15 +1166,24 @@ void main() {
       final boundary = tester.renderObject<RenderRepaintBoundary>(
         find.byKey(const ValueKey('app-screenshot-boundary')),
       );
-      final image = await boundary.toImage(pixelRatio: 2);
-      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      final bytes = await tester.runAsync(() async {
+        final image = await boundary.toImage(pixelRatio: 2);
+        try {
+          final pngBytes = await image.toByteData(
+            format: ui.ImageByteFormat.png,
+          );
+          if (pngBytes == null) return null;
+          final screenshot = File(
+            'build/screenshots/add_transaction_amount_typing.png',
+          );
+          screenshot.parent.createSync(recursive: true);
+          screenshot.writeAsBytesSync(pngBytes.buffer.asUint8List());
+          return pngBytes;
+        } finally {
+          image.dispose();
+        }
+      });
       expect(bytes, isNotNull);
-      final screenshot = File(
-        'build/screenshots/add_transaction_amount_typing.png',
-      );
-      screenshot.parent.createSync(recursive: true);
-      screenshot.writeAsBytesSync(bytes!.buffer.asUint8List());
-      image.dispose();
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 1));
     },
