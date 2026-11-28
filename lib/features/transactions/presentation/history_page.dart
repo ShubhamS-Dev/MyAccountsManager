@@ -905,7 +905,6 @@ class _DayCard extends StatelessWidget {
     required this.onEdit,
     required this.onTrash,
     required this.onSwipeDelete,
-    super.key,
   });
 
   final int dayKey;

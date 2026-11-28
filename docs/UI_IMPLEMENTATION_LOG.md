@@ -465,3 +465,10 @@ User approval: implement Phases 1–3 first; stop for user review before beginni
 ### Flutter validation run #428 — BuildContext lint RCA
 - Run #428 ([run](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46123809748)) passed Drift generation, generated-file verification, and formatting. Analyze failed on `use_build_context_synchronously` at `lib/features/transactions/presentation/history_page.dart:314`, where `Scrollable.ensureVisible` received a day-card `BuildContext` after the preceding scroll animation await. Tests were skipped.
 - Corrective change: remove the asynchronous `GlobalKey.currentContext` / `Scrollable.ensureVisible` path. Jump-to-date now uses computed cumulative day-card offsets based on the number of rows in preceding day groups and the shared card/row dimensions. This keeps navigation independent of a `BuildContext` across async gaps and still targets the selected day or nearest earlier day with transactions.
+
+
+### Flutter validation run #429 — formatter auto-commit
+- Run #429 ([run](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46124036381)) passed Drift generation and generated-file verification. `dart format .` adjusted `lib/features/transactions/presentation/history_page.dart`; the workflow auto-committed it as `da32760` and started run #430. Analyze and Tests were skipped by the intentional formatter handoff.
+
+### Flutter validation run #430 — unused constructor key RCA
+- Run #430 ([run](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46124180848)) passed Drift generation, generated-file verification, and formatting. Analyze reported `unused_element_parameter` for `_DayCard`'s optional `super.key` at `history_page.dart:908`; after switching jump-to-date to computed offsets, no caller supplied that key. Removed the unused key parameter. Tests were skipped because Analyze failed.
