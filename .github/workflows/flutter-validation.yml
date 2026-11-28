@@ -11,7 +11,6 @@ on:
       - "docs/**"
   pull_request:
     branches:
-      - "development/**"
       - master
     paths-ignore:
       - "**.md"
@@ -40,9 +39,7 @@ jobs:
       - name: Set up Flutter
         uses: ./.github/actions/flutter-setup
 
-      - name: Format Dart source
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Check Dart formatting
         run: |
           dart format .
           if git diff --quiet -- '*.dart'; then
@@ -50,19 +47,8 @@ jobs:
             exit 0
           fi
 
-          if [ "${{ github.event_name }}" = "push" ] && [[ "${{ github.ref_name }}" == feature/* ]]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add -- '*.dart'
-            git commit -m "Auto-format Dart source"
-            git push
-            gh workflow run flutter-validation.yml --ref "${{ github.ref_name }}"
-            echo "::notice::Auto-formatted and pushed. A fresh validation run was started on the formatted commit."
-            exit 1
-          fi
-
           git diff -- '*.dart'
-          echo "::error::Dart formatting differs. Apply the diff shown above."
+          echo "::error::Dart formatting differs. Run 'dart format .' and push the changes."
           exit 1
 
   check:

@@ -3,9 +3,11 @@
 ## Unreleased
 
 ### History — day-card refresh (2026-11-28)
+- Bumped the app version to 1.2.0 (build 3); the About App label matches `pubspec.yaml`.
 - Reworked History into one AppCard per day with inline, non-sticky Today / Yesterday / DD MMM YYYY headings and signed day-net amounts.
 - Moved search, filter, Trash and the animated All / Expense / Income selector into a floating, snapping SliverAppBar. Added month/year selection, Jump to date, and an animated Top pill.
 - Reused CategoryIconBadge in compact 34px History rows; retained reactive Drift data, filters, removable chips, shimmer, empty states and Trash navigation.
+- Restored Scheduled and recurring row indicators plus Edit, Duplicate and Copy as new actions. Custom date-range result counts now use the selected range.
 - Expense progress is zero when monthly income is zero. Monthly totals remain independent of active list filters.
 - History swipe-to-delete remains disabled. Transaction Details remains the deletion entry point with the existing soft-delete and Undo flow.
 - Added History widget regression coverage for seeded category icon mapping, day grouping/net signs, row visibility, Top pill, zero-income progress and active-search empty states.
