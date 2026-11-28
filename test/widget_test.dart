@@ -278,9 +278,9 @@ void main() {
       find.text('Your Accounts'),
       300,
       scrollable: find.descendant(
-            of: find.byType(CustomScrollView),
-            matching: find.byType(Scrollable),
-          ),
+        of: find.byType(CustomScrollView),
+        matching: find.byType(Scrollable),
+      ),
     );
     await tester.pumpAndSettle();
     expect(find.text('Your Accounts'), findsOneWidget);
@@ -291,9 +291,9 @@ void main() {
       find.text('Recent transactions'),
       300,
       scrollable: find.descendant(
-            of: find.byType(CustomScrollView),
-            matching: find.byType(Scrollable),
-          ),
+        of: find.byType(CustomScrollView),
+        matching: find.byType(Scrollable),
+      ),
     );
     await tester.pumpAndSettle();
     expect(find.text('Recent transactions'), findsOneWidget);
@@ -424,9 +424,9 @@ void main() {
       find.text('Manage balance adjustments'),
       200,
       scrollable: find.descendant(
-            of: find.byType(CustomScrollView),
-            matching: find.byType(Scrollable),
-          ),
+        of: find.byType(CustomScrollView),
+        matching: find.byType(Scrollable),
+      ),
     );
     await tester.pumpAndSettle();
     final adjustmentsAction = find.widgetWithText(
@@ -825,9 +825,9 @@ void main() {
       find.text('Top test day 19'),
       180,
       scrollable: find.descendant(
-            of: find.byType(CustomScrollView),
-            matching: find.byType(Scrollable),
-          ),
+        of: find.byType(CustomScrollView),
+        matching: find.byType(Scrollable),
+      ),
     );
     await tester.pumpAndSettle();
     expect(find.text('Top'), findsOneWidget);
