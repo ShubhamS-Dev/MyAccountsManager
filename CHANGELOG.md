@@ -16,6 +16,7 @@
 - Added the saved `reports.view_mode` preference, defaulting to the existing Detailed view, plus entry and return actions.
 - Added the Simple view's account selection, Month / Year / All time navigation, export shortcut, and shared ReportData summary with amount hiding.
 - Added period range helper coverage and documented the Reports views and deferred follow-up work. No schema or package change.
+- The Spending by category table is available in all three Simple periods: Month, Year, and All time.
 
 ### Category icons on all transaction rows (2026-11-13)
 - Added the `Rental Income` resolver alias for seeded categories whose icon key is null.

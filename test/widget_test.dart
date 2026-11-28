@@ -27,6 +27,7 @@ import 'package:my_accounts_manager/features/my_khata/khata_providers.dart';
 import 'package:my_accounts_manager/features/notifications/data/notification_preferences.dart';
 import 'package:my_accounts_manager/features/notifications/notifications_providers.dart';
 import 'package:my_accounts_manager/features/reports/presentation/reports_page.dart';
+import 'package:my_accounts_manager/features/reports/presentation/simple_reports_page.dart';
 import 'package:my_accounts_manager/features/reports/reports_view_mode.dart';
 import 'package:my_accounts_manager/features/settings/settings_providers.dart';
 import 'package:my_accounts_manager/features/transactions/data/transactions_repository.dart';
@@ -1977,20 +1978,67 @@ void main() {
     expect(find.text('Include scheduled'), findsOneWidget);
 
     await tester.tap(find.text('Try Simple view'));
-    await pumpUntilFound(tester, find.text('Switch to detailed view'));
+    final simpleReports = find.byType(SimpleReportsPage);
+    final categoryHeader = find.descendant(
+      of: simpleReports,
+      matching: find.text('Spending by category'),
+    );
+    await tester.ensureVisible(find.text('Month'));
     expect(find.text('Month'), findsOneWidget);
     expect(find.text('Year'), findsOneWidget);
     expect(find.text('All time'), findsOneWidget);
+    await tester.ensureVisible(find.text('Expenses this month'));
     expect(find.text('Expenses this month'), findsOneWidget);
-    expect(find.text('₹123.45'), findsOneWidget);
+    await tester.ensureVisible(categoryHeader);
+    expect(categoryHeader, findsOneWidget);
+    expect(find.text('Txns'), findsOneWidget);
+    expect(find.text('Share'), findsOneWidget);
+    await tester.ensureVisible(find.text('Expenses this month'));
+    expect(find.text('₹123.45'), findsWidgets);
     expect(find.text('₹500'), findsOneWidget);
     expect(find.text('+₹376.55'), findsOneWidget);
+    await tester.ensureVisible(find.text('Income').last);
+    await tester.tap(find.text('Income').last);
+    await tester.pump();
+    final incomeCategoryLabel = find.descendant(
+      of: simpleReports,
+      matching: find.text(incomeCategory.name),
+    );
+    await tester.ensureVisible(incomeCategoryLabel);
+    expect(incomeCategoryLabel, findsOneWidget);
+    await tester.ensureVisible(find.text('Spending').last);
+    await tester.tap(find.text('Spending').last);
+    await tester.pump();
+    await tester.ensureVisible(find.text('Year'));
     await tester.tap(find.text('Year'));
-    await pumpUntilFound(tester, find.textContaining('Expenses in '));
+    await tester.pump();
+    await tester.ensureVisible(find.textContaining('Expenses in '));
+    await tester.ensureVisible(categoryHeader);
+    expect(categoryHeader, findsOneWidget);
+    expect(find.text('Txns'), findsOneWidget);
+    await tester.ensureVisible(find.text('All time'));
     await tester.tap(find.text('All time'));
-    await pumpUntilFound(tester, find.text('Expenses, all time'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Expenses, all time'));
+    await tester.ensureVisible(categoryHeader);
+    expect(categoryHeader, findsOneWidget);
+    expect(find.text('Txns'), findsOneWidget);
+    await tester.ensureVisible(find.text('Month'));
     await tester.tap(find.text('Month'));
-    await pumpUntilFound(tester, find.text('Expenses this month'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Expenses this month'));
+    final reportsScrollable = find
+        .descendant(
+          of: find.byType(ReportsPage),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.text('Switch to detailed view'),
+      250,
+      scrollable: reportsScrollable,
+    );
+    await pumpUntilFound(tester, find.text('Switch to detailed view'));
     expect(
       await tester.runAsync(
         () => SettingsRepository(
@@ -2023,6 +2071,17 @@ void main() {
     await tester.tap(find.text('Reports').last);
     await pumpUntilFound(tester, find.text('Try Simple view'));
     await tester.tap(find.text('Try Simple view'));
+    final reportsScrollable = find
+        .descendant(
+          of: find.byType(ReportsPage),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.text('Switch to detailed view'),
+      250,
+      scrollable: reportsScrollable,
+    );
     await pumpUntilFound(tester, find.text('Switch to detailed view'));
     expect(find.text(hiddenAmountMask), findsWidgets);
     expect(find.text('₹123.45'), findsNothing);

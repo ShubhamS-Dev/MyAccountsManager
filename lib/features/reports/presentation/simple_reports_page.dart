@@ -27,6 +27,7 @@ class _SimpleReportsPageState extends ConsumerState<SimpleReportsPage> {
   SimpleReportPeriod _period = SimpleReportPeriod.month;
   int? _anchor;
   String? _accountId;
+  bool _categoryIncome = false;
 
   Future<void> _chooseAccount(List<AccountRow> accounts) async {
     final selected = await showModalBottomSheet<String?>(
@@ -101,6 +102,12 @@ class _SimpleReportsPageState extends ConsumerState<SimpleReportsPage> {
         };
         final filter = ReportFilter(range: range, accountId: _accountId);
         final data = ReportData.build(items, filter, today);
+        final categoryData = ReportData.build(
+          items,
+          filter.copyWith(type: _categoryIncome ? 'income' : 'expense'),
+          today,
+          includeFullCategoryTable: true,
+        );
         final previousMonth = ReportData.build(
           items,
           ReportFilter(
@@ -115,6 +122,12 @@ class _SimpleReportsPageState extends ConsumerState<SimpleReportsPage> {
             .where((account) => account.id == _accountId)
             .map((account) => account.name)
             .firstOrNull;
+        final previousMonthCaption = _period == SimpleReportPeriod.month
+            ? ' Last month\'s expenses were '
+                  '${hidden ? hiddenAmountMask : MoneyFormatter.formatPaise(
+                      previousMonth.expense,
+                    )}.'
+            : '';
 
         return ListView(
           padding: const EdgeInsets.fromLTRB(
@@ -259,6 +272,7 @@ class _SimpleReportsPageState extends ConsumerState<SimpleReportsPage> {
                         ? hiddenAmountMask
                         : MoneyFormatter.formatPaise(data.expense),
                     style: AppTypography.balance,
+                    softWrap: false,
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   Divider(color: scheme.outlineVariant),
@@ -287,12 +301,12 @@ class _SimpleReportsPageState extends ConsumerState<SimpleReportsPage> {
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
-                    'Balance = Income − Expenses.'
-                    '${_period == SimpleReportPeriod.month ? " Last month's expenses were ${hidden ? hiddenAmountMask : MoneyFormatter.formatPaise(previousMonth.expense)}." : ''}',
+                    'Balance = Income − Expenses.$previousMonthCaption',
                     style: AppTypography.metadata.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
-                    maxLines: 2,
+                    maxLines: 1,
+                    softWrap: false,
                     overflow: TextOverflow.ellipsis,
                   ),
                   if (data.isEmpty) ...[
@@ -307,6 +321,51 @@ class _SimpleReportsPageState extends ConsumerState<SimpleReportsPage> {
                 ],
               ),
             ),
+            const SizedBox(height: AppSpacing.lg),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Spending by category',
+                    style: AppTypography.sectionTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                SizedBox(
+                  width: 172,
+                  child: AppSegmentedControl<String>(
+                    options: const [
+                      SegmentOption(value: 'expense', label: 'Spending'),
+                      SegmentOption(value: 'income', label: 'Income'),
+                    ],
+                    selected: _categoryIncome ? 'income' : 'expense',
+                    onChanged: (type) => setState(
+                      () => _categoryIncome = type == 'income',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            _SimpleCategoryTable(
+              data: categoryData,
+              hidden: hidden,
+              income: _categoryIncome,
+              onOpen: (category) {
+                final query = {
+                  'from': '${categoryData.through >= range.from ? range.from : range.through}',
+                  'through': '${categoryData.through}',
+                  'type': _categoryIncome ? 'income' : 'expense',
+                  if (_accountId != null) 'account': _accountId!,
+                  'category': category.name,
+                };
+                context.push(
+                  Uri(path: '/history', queryParameters: query).toString(),
+                );
+              },
+            ),
             const SizedBox(height: AppSpacing.md),
             TextButton(
               onPressed: () =>
@@ -316,6 +375,267 @@ class _SimpleReportsPageState extends ConsumerState<SimpleReportsPage> {
           ],
         );
       },
+    );
+  }
+}
+
+class _SimpleCategoryTable extends StatelessWidget {
+  const _SimpleCategoryTable({
+    required this.data,
+    required this.hidden,
+    required this.income,
+    required this.onOpen,
+  });
+
+  final ReportData data;
+  final bool hidden;
+  final bool income;
+  final ValueChanged<CategorySlice> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final categories = data.categoryTable;
+    final total = income ? data.income : data.expense;
+    final count = categories.fold<int>(0, (sum, item) => sum + item.count);
+    final amountColor = income ? scheme.positiveText : scheme.negativeText;
+    final headerStyle = AppTypography.metadata.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+    if (categories.isEmpty) {
+      return AppCard(
+        child: Text(
+          income ? 'No income in this period.' : 'No spending in this period.',
+          style: AppTypography.supporting.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      );
+    }
+
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.sm,
+        AppSpacing.sm,
+        AppSpacing.sm,
+        AppSpacing.xs,
+      ),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xs,
+              AppSpacing.xs,
+              AppSpacing.xs,
+              AppSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                Expanded(child: Text('Category', style: headerStyle)),
+                SizedBox(
+                  width: 34,
+                  child: Text(
+                    'Txns',
+                    textAlign: TextAlign.end,
+                    style: headerStyle,
+                  ),
+                ),
+                SizedBox(
+                  width: 96,
+                  child: Text(
+                    'Amount',
+                    textAlign: TextAlign.end,
+                    style: headerStyle,
+                  ),
+                ),
+                SizedBox(
+                  width: 44,
+                  child: Text(
+                    'Share',
+                    textAlign: TextAlign.end,
+                    style: headerStyle,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Divider(height: 1, color: scheme.outlineVariant),
+          for (final (index, category) in categories.indexed) ...[
+            if (index > 0) Divider(height: 1, color: scheme.outlineVariant),
+            InkWell(
+              onTap: () => onOpen(category),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.xs,
+                  vertical: AppSpacing.sm,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: amountColor,
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.pill,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                          Expanded(
+                            child: Text(
+                              category.name,
+                              style: AppTypography.fieldValue,
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    SizedBox(
+                      width: 34,
+                      child: Text(
+                        '${category.count}',
+                        textAlign: TextAlign.end,
+                        style: AppTypography.metadata.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        maxLines: 1,
+                        softWrap: false,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    SizedBox(
+                      width: 96,
+                      height: AppSpacing.touchTarget - AppSpacing.xs,
+                      child: Stack(
+                        alignment: Alignment.centerRight,
+                        children: [
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: FractionallySizedBox(
+                              widthFactor: total == 0
+                                  ? 0
+                                  : (category.amount / total)
+                                        .clamp(0.0, 1.0)
+                                        .toDouble(),
+                              heightFactor: 1,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: amountColor.withValues(alpha: .12),
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.sm,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(right: AppSpacing.xs),
+                            child: AmountText(
+                              hidden
+                                  ? hiddenAmountMask
+                                  : MoneyFormatter.formatPaise(category.amount),
+                              style: AppTypography.transactionAmount,
+                              color: amountColor,
+                              softWrap: false,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    SizedBox(
+                      width: 44,
+                      child: Text(
+                        total == 0
+                            ? '0%'
+                            : '${(category.amount * 100 / total).round()}%',
+                        textAlign: TextAlign.end,
+                        style: AppTypography.metadata.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        maxLines: 1,
+                        softWrap: false,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          Divider(color: scheme.outlineVariant),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xs,
+              vertical: AppSpacing.xs,
+            ),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Text('All categories', style: AppTypography.fieldValue),
+                ),
+                SizedBox(
+                  width: 34,
+                  child: Text(
+                    '$count',
+                    textAlign: TextAlign.end,
+                    style: AppTypography.metadata.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                SizedBox(
+                  width: 96,
+                  child: AmountText(
+                    hidden
+                        ? hiddenAmountMask
+                        : MoneyFormatter.formatPaise(total),
+                    style: AppTypography.transactionAmount,
+                    color: amountColor,
+                    softWrap: false,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                SizedBox(
+                  width: 44,
+                  child: Text(
+                    '100%',
+                    textAlign: TextAlign.end,
+                    style: AppTypography.metadata.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    maxLines: 1,
+                    softWrap: false,
+                  ),
+                ),
+              ),
+            ),
+          ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xs,
+              AppSpacing.xs,
+              AppSpacing.xs,
+              AppSpacing.xs,
+            ),
+            child: Text(
+              'Every category is listed, even tiny ones. Tap a row to see its transactions.',
+              style: AppTypography.metadata.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -352,6 +672,7 @@ class _SummaryAmount extends StatelessWidget {
           hidden ? hiddenAmountMask : value,
           color: color,
           style: AppTypography.transactionAmount,
+          softWrap: false,
         ),
       ],
     );

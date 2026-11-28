@@ -105,6 +105,7 @@ class ReportData {
     required this.bucket,
     required this.trend,
     required this.categories,
+    required this.categoryTable,
     required this.categoryCount,
     required this.accounts,
     required this.topTransactions,
@@ -126,6 +127,10 @@ class ReportData {
   /// Largest first; categories without a colour slot fold into one Other.
   final List<CategorySlice> categories;
 
+  /// Every category for the Simple view's full table (without the chart's
+  /// folded Other row).
+  final List<CategorySlice> categoryTable;
+
   /// Distinct categories before folding.
   final int categoryCount;
   final List<AccountSlice> accounts;
@@ -142,8 +147,9 @@ class ReportData {
   static ReportData build(
     List<TransactionHistoryItem> items,
     ReportFilter filter,
-    int today,
-  ) {
+    int today, {
+    bool includeFullCategoryTable = false,
+  }) {
     final range = filter.range;
     final through = filter.includeScheduled
         ? range.through
@@ -215,6 +221,15 @@ class ReportData {
       bucket: bucket,
       trend: empty ? const [] : _trend(current, counted, bucket),
       categories: _categories(items, current, previous, filter.type),
+      categoryTable: includeFullCategoryTable
+          ? _categories(
+              items,
+              current,
+              previous,
+              filter.type,
+              foldOther: false,
+            )
+          : const <CategorySlice>[],
       categoryCount: current
           .where((i) => i.transaction.type == filter.type)
           .map((i) => i.categoryName)
@@ -293,8 +308,9 @@ class ReportData {
     List<TransactionHistoryItem> all,
     List<TransactionHistoryItem> current,
     List<TransactionHistoryItem> previous,
-    String type,
-  ) {
+    String type, {
+    bool foldOther = true,
+  }) {
     // Colour slots go to the biggest categories across all time, so a
     // category keeps its colour while the date or Account filter changes.
     final lifetime = <String, int>{};
@@ -341,7 +357,7 @@ class ReportData {
     var otherCount = 0;
     for (final name in amount.keys) {
       final slot = slots[name];
-      if (slot == null) {
+      if (slot == null && foldOther) {
         otherAmount += amount[name]!;
         otherPrevious += before[name] ?? 0;
         otherCount += count[name]!;
@@ -359,7 +375,7 @@ class ReportData {
       );
     }
     slices.sort((a, b) => b.amount.compareTo(a.amount));
-    if (otherCount > 0) {
+    if (foldOther && otherCount > 0) {
       slices.add(
         CategorySlice(
           name: 'Other categories',

@@ -213,6 +213,27 @@ void main() {
       expect(all.accounts.map((a) => a.name), ['Bank', 'Wallet']);
     });
 
+    test('Simple category table retains every category', () {
+      final items = [
+        for (var index = 0; index < 10; index++)
+          _item(
+            _d(2026, 11, 2),
+            (index + 1) * 100,
+            category: 'Category $index',
+          ),
+      ];
+      final data = ReportData.build(
+        items,
+        ReportFilter(range: thisMonth),
+        today,
+        includeFullCategoryTable: true,
+      );
+
+      expect(data.categoryCount, 10);
+      expect(data.categoryTable, hasLength(10));
+      expect(data.categories, hasLength(8));
+    });
+
     test('buckets by week and month for longer ranges', () {
       final quarter = DayRange.preset(RangePreset.last3Months, today);
       final weekly = ReportData.build(
