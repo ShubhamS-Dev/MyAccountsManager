@@ -65,14 +65,14 @@ GradientCard(
 - Use `AppCard`, `AmountText`, `EmptyState`, `AppTypography`, `AppColors`, `AppSpacing`, `AppRadius`, and `AppShadows` for transaction history presentation.
 - Keep the month selector compact and pill-shaped. Monthly income/expense totals represent the entire selected month and are independent of list filters.
 - Use a custom animated type selector and filter bottom sheets with explicit Clear/Apply actions. Render active Account, Category, and type filters as removable chips.
-- Group transactions with Flutter slivers and pinned `SliverPersistentHeader` date headings; do not add a sticky-header dependency.
+- Group transactions newest-first into one `AppCard` per date with an inline, non-sticky heading. Do not use `SliverPersistentHeader` or pinned date headings.
 - Category icon/color may be projected from existing category metadata for History only. Fall back to the semantic income/expense arrow when no icon mapping exists.
 - Use built-in animation for shimmer placeholders; do not add a shimmer package.
-- Swipe-to-delete must use the repository's soft-delete operation and offer Undo through its existing restore operation. The Trash destination remains available.
+- History rows do not expose deletion actions. Transaction Details remains the only deletion entry point; the existing soft-delete / Undo flow and Trash destination remain available.
 
 
 ## History theme compatibility
-- History-specific selection, transaction, date-header, empty-state, and swipe surfaces must use AppColors semantic tokens or Theme.of(context).colorScheme; do not add literal colors or screen-local color constants.
+- History-specific selection, transaction, day-card, and empty-state surfaces must use AppColors semantic tokens or Theme.of(context).colorScheme; do not add literal colors or screen-local color constants.
 - Selected History type segments use colorScheme.primary with colorScheme.onPrimary text to preserve high contrast. Unselected segments use themed surface and onSurfaceVariant.
 - The shared Dashboard, Accounts, and History FAB uses AppColors.heroGradient with colorScheme.onPrimary foreground.
 
@@ -101,3 +101,12 @@ Added 2026-11-11 for the forms and screens outside Add Transaction. Reuse these 
 - `todayProvider` rebuilds just after local midnight, so balances and badges roll over without a restart.
 - Home shows an Upcoming card (count and next date) and keeps Recent transactions to money that has already moved. History can open future months that contain scheduled items.
 - MyKhata entry dates are capped at today; scheduled lending is not supported.
+
+
+## History day-card pattern (approved 2026-11-28)
+- Render one `AppCard` per calendar day, newest first. The date heading is inline within the card and scrolls naturally; never pin or sticky-pin date headings.
+- Heading labels are Today, Yesterday, then DD MMM YYYY. Show the signed day net on the right with `AmountText`, explicit + / − sign, whole rupees and Indian grouping. Use `AppColors.positive` and `AppColors.negative` for the semantic day-net colors.
+- Each row reuses `CategoryIconBadge` (34×34), note/category title, Category · Account metadata, signed amount and a minimum 48px touch target. Dividers separate rows within the card.
+- The month pill and full-month Income / Expense summary scroll with the content. Search, filter and All / Expense / Income controls live in a floating, snapping `SliverAppBar`.
+- Expense progress is zero when monthly income is zero. Summary totals remain independent of list filters.
+- History rows do not expose deletion actions. Transaction Details remains the only deletion entry point; its existing soft-delete and Undo behavior is unchanged.
