@@ -128,7 +128,7 @@ jobs:
         run: flutter analyze --no-pub
 
       - name: Run tests
-        run: flutter test --no-pub --reporter expanded --timeout 2m
+        run: flutter test --no-pub --plain-name "Add Transaction amount display" --reporter expanded --timeout 2m
 
       - name: Upload Add Transaction amount typing screenshot
         if: always()
