@@ -446,15 +446,15 @@ User approval: implement Phases 1–3 first; stop for user review before beginni
 - Added a six-date-group, 390x844 phone-viewport widget test before replacing the old layout. It checks row rectangles have positive height, intersect the viewport, are hit-testable, and accept vertical gestures while the old pinned-header implementation is still present.
 - Flutter validation run #425 (commit `cdecacc47bdfa0c001f79e4443dd1e8270691312`) installed Flutter 3.47.9, passed Drift generation, generated-file verification, and formatting, but Analyze stopped before tests because the new test declared a non-const `Rect.fromLTWH` at `test/widget_test.dart:566` (`prefer_const_constructors`). The test itself did not execute in this attempt.
 - Corrected the test-only lint by making the viewport Rect const and pushed a second old-layout baseline commit.
-- Flutter validation run #426 (commit `4f0daeec2bd00ba9387977337fb9c111e6b96fbc`, [run](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46123328287)) passed Drift generation, generated-file verification, formatting, and Analyze. The old-layout regression test then failed at `test/widget_test.dart:576`: after the first date-group row was found, scrolling to `Visible day 1 transaction` reached the `getRect` assertion with no matching row widget. This is a CI widget-test reproduction of the multi-day row-visibility problem in the old pinned-header layout; it is not a physical-device reproduction.
+- Flutter validation run #426 (commit `4f0daeec2bd00ba9387977337fb9c111e6b96fbc`, [run](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46123328287)) passed Drift generation, generated-file verification, formatting, and Analyze. The old-layout regression test failed at `test/widget_test.dart:576`, but subsequent widget-tree review found that its `find.byType(Scrollable).first` finder was not scoped to History and could select the Dashboard `ListView` retained in the app's `IndexedStack`. Therefore this run is an invalid/inconclusive old-layout baseline, not evidence that the old History slivers failed to build rows. No physical-device reproduction was obtained.
 - The same run later timed out (30 seconds) in the existing `Add Transaction amount typing keeps 28px prominence and captures screenshot` test. It occurred after the History regression failure; no direct causal link is established. Treat it as a separate baseline-suite failure until a subsequent full run shows whether it recurs.
 
 ### Baseline CI failure RCA — run #425
 - Flutter 3.47.9 setup, Drift generation, generated-file verification, and Dart formatting passed. Analyze failed before tests on `test/widget_test.dart:566` because the test's `Rect.fromLTWH` could be const (`prefer_const_constructors`). Corrected by making the viewport Rect const; no production source was involved.
 
 ### Baseline CI failure RCA — run #426
-- Analyze passed. The regression test demonstrated that the old layout could not expose the second date group's row after scrolling in the 390x844 test viewport. The assertion was at `tester.getRect(row)` because the finder was empty; this is the intended old-layout baseline signal, not a claim that the device screenshot was reproduced.
-- A later 30-second timeout occurred in the Add Transaction amount-typing screenshot test. It is recorded separately and must be checked again in the redesigned full-suite run; no unrelated test was skipped or deleted.
+- Analyze passed. The regression test's scroll target was incorrectly selected from the first `Scrollable` in the `IndexedStack`, which can be the hidden Dashboard list. The missing second-row finder was therefore a test-harness targeting error; the old-layout result is inconclusive. A corrected test must scope its scrollable to the History `CustomScrollView`.
+- A later 30-second timeout occurred in the Add Transaction amount-typing screenshot test after the invalid History test; no direct causal link was established. It must be checked again after the corrected tests.
 
 
 
@@ -472,3 +472,13 @@ User approval: implement Phases 1–3 first; stop for user review before beginni
 
 ### Flutter validation run #430 — unused constructor key RCA
 - Run #430 ([run](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46124180848)) passed Drift generation, generated-file verification, and formatting. Analyze reported `unused_element_parameter` for `_DayCard`'s optional `super.key` at `history_page.dart:908`; after switching jump-to-date to computed offsets, no caller supplied that key. Removed the unused key parameter. Tests were skipped because Analyze failed.
+
+
+### Flutter validation run #431 — widget-test RCA
+- Run #431 ([run](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46124355590)) passed Flutter 3.47.9 setup, Drift generation, generated-file verification, formatting, and Analyze. The widget suite reported six failures.
+- The six-day History visibility test completed its row checks but left a short ballistic scroll / Drift stream-cancellation timer pending at teardown (`A Timer is still pending even after the widget tree was disposed`). Corrective test cleanup: settle the vertical drag, explicitly unmount the app, and pump 1ms so the Drift query stream can close before the test invariant check.
+- The Today/Yesterday and Top-pill tests timed out because they also used the unscoped first `Scrollable`, which can target the hidden Dashboard list in the `IndexedStack`. Corrective finder: locate the `Scrollable` descended from `CustomScrollView` (History only); settle after scrolling and explicitly dispose the live History subscription.
+- The zero-income test then encountered the Flutter test binding's `!inTest` assertion after the preceding pending-timer failure; this is cascading test-runner state, not a separate production failure. It now performs explicit live-stream cleanup as well.
+- The Add Transaction amount-typing screenshot test timed out later in the same run after the History test timeouts. No independent root cause is established; it must be rechecked in the next full suite.
+- The Add Transaction no-active-Account test expected one `Add account` text globally but the `IndexedStack` also retains an Accounts-page CTA. Corrected by scoping the finder to the `EmptyState` associated with `No active accounts`.
+- No production code was changed in response to these test failures; the corrections are test finder/cleanup changes. No tests are skipped or removed.

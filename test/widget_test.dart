@@ -277,7 +277,10 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Your Accounts'),
       300,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find.descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          ),
     );
     await tester.pumpAndSettle();
     expect(find.text('Your Accounts'), findsOneWidget);
@@ -287,7 +290,10 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Recent transactions'),
       300,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find.descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          ),
     );
     await tester.pumpAndSettle();
     expect(find.text('Recent transactions'), findsOneWidget);
@@ -417,7 +423,10 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Manage balance adjustments'),
       200,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find.descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          ),
     );
     await tester.pumpAndSettle();
     final adjustmentsAction = find.widgetWithText(
@@ -560,6 +569,13 @@ void main() {
       await pumpApp(tester, liveHistory: true);
       await tester.tap(find.text('History').last);
       await pumpUntilFound(tester, find.text('Visible day 0 transaction'));
+      expect(
+        find.descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.byType(Scrollable),
+        ),
+        findsOneWidget,
+      );
 
       const viewport = Rect.fromLTWH(0, 0, 390, 844);
       for (var day = 0; day < 6; day++) {
@@ -567,7 +583,10 @@ void main() {
         await tester.scrollUntilVisible(
           row,
           160,
-          scrollable: find.byType(Scrollable).first,
+          scrollable: find.descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -579,8 +598,10 @@ void main() {
         // A vertical drag must reach the row and its parent scroll view;
         // Dismissible is horizontal and must not consume this gesture.
         await tester.drag(row, const Offset(0, -24));
-        await tester.pump();
+        await tester.pumpAndSettle();
       }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
     },
     timeout: const Timeout(Duration(seconds: 45)),
   );
@@ -636,6 +657,13 @@ void main() {
       await pumpApp(tester, liveHistory: true);
       await tester.tap(find.text('History').last);
       await pumpUntilFound(tester, find.text('Today salary note'));
+      expect(
+        find.descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.byType(Scrollable),
+        ),
+        findsOneWidget,
+      );
 
       final todayCard = find.byKey(
         ValueKey('history-day-card-$todayTimestamp'),
@@ -683,8 +711,12 @@ void main() {
           matching: find.text('Yesterday grocery note'),
         ),
         160,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: find.descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.byType(Scrollable),
+        ),
       );
+      await tester.pumpAndSettle();
       expect(
         find.descendant(of: yesterdayCard, matching: find.text('Yesterday')),
         findsOneWidget,
@@ -707,6 +739,8 @@ void main() {
           AppColors.negative,
         );
       }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
     },
     timeout: const Timeout(Duration(seconds: 45)),
   );
@@ -743,6 +777,8 @@ void main() {
       expect(progressBars, hasLength(2));
       expect(progressBars.first.value, 0);
       expect(progressBars.last.value, 0);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
     },
     timeout: const Timeout(Duration(seconds: 45)),
   );
@@ -776,12 +812,22 @@ void main() {
     await pumpApp(tester, liveHistory: true);
     await tester.tap(find.text('History').last);
     await pumpUntilFound(tester, find.text('Top test day 0'));
+    expect(
+      find.descendant(
+        of: find.byType(CustomScrollView),
+        matching: find.byType(Scrollable),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Top'), findsNothing);
 
     await tester.scrollUntilVisible(
       find.text('Top test day 19'),
       180,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find.descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          ),
     );
     await tester.pumpAndSettle();
     expect(find.text('Top'), findsOneWidget);
@@ -790,6 +836,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Top'), findsNothing);
     expect(tester.getTopLeft(find.text('Monthly overview')).dy, lessThan(200));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
   }, timeout: const Timeout(Duration(seconds: 45)));
 
   testWidgets('swiping a History row moves it to Trash and Undo restores it', (
@@ -1088,7 +1136,17 @@ void main() {
       await tester.tap(find.byTooltip('Add transaction'));
       await pumpUntilFound(tester, find.text('No active accounts'));
 
-      expect(find.text('Add account'), findsOneWidget);
+      final noActiveAccountsState = find.ancestor(
+        of: find.text('No active accounts'),
+        matching: find.byType(EmptyState),
+      );
+      expect(
+        find.descendant(
+          of: noActiveAccountsState,
+          matching: find.text('Add account'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Save transaction'), findsNothing);
     },
     timeout: const Timeout(Duration(seconds: 30)),
