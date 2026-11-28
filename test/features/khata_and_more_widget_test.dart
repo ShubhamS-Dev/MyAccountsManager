@@ -319,6 +319,14 @@ void main() {
     }
   }, timeout: const Timeout(Duration(seconds: 30)));
 
+  testWidgets('About App shows the version from the current release', (
+    tester,
+  ) async {
+    await pumpScreen(tester, const AboutAppPage());
+
+    expect(find.text('Version 1.2.0 (build 3)'), findsOneWidget);
+  });
+
   testWidgets('Categories switches between expense and income lists', (
     tester,
   ) async {

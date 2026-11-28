@@ -11,7 +11,8 @@ Show a month-scoped transaction history with search, type selection, Account and
 - When search or any filter is active, show `Showing X of Y transactions`. Both counts use the already-loaded History list; no additional query is issued.
 - Transactions are grouped newest-first. Each date group is one shared `AppCard` with an inline, non-sticky heading: Today, Yesterday, or DD MMM YYYY. No pinned or sticky date headers.
 - The day heading shows the signed net total using `AmountText`: positive values use `AppColors.positive`, negative values use `AppColors.negative`. Values use Indian grouping and whole rupees.
-- Each row uses the shared `CategoryIconBadge` at 34×34, a note/category title, Category · Account metadata, and a signed whole-rupee amount. Rows have at least a 48px touch target and dividers within the day card.
+- Each row uses the shared `CategoryIconBadge` at 34×34, a note/category title, Category · Account metadata, and a signed whole-rupee amount. Scheduled and recurring markers remain visible. Rows have at least a 48px touch target and dividers within the day card.
+- The transaction actions menu retains Edit, Duplicate and Copy as new. Deletion remains available only from Transaction Details.
 - A Top pill appears after approximately 1.5 viewport heights of scrolling and animates back to the top.
 - Existing transaction-row navigation, the Add Transaction FAB, and Open Trash navigation remain available.
 
