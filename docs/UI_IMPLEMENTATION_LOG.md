@@ -5,8 +5,8 @@ This document records actual UI implementation work, decisions, files changed, a
 ## Branch and baseline
 
 - Repository: `ShubhamS-Dev/MyAccountsManager`
-- Working branch: `feature/20261109/ui-refresh`
-- Base: `feature/20261108/project-foundation`
+- Working branch: `feature/20261128/ui-refresh`
+- Base: `development/20261128`
 - Product/architecture baseline: `README.md`, `agent.md`, `milestone.md`, `docs/ARCHITECTURE.md`, `docs/DATABASE_SCHEMA_V1.md`, and `docs/UI_UX_REQUIREMENTS.md`.
 - The user's confirmed screen inventory is recorded in `docs/UI_UX_REQUIREMENTS.md`.
 - All standard action buttons are 40 logical pixels high. Screen titles are at most 16px, section headings 14px, standard transaction amounts 16px (Add Transaction input exception 28px), and supporting/label text 11px.
@@ -531,3 +531,45 @@ Validation status:
 - New `AddTransactionFab` (`lib/app/app_widgets.dart`): round, icon-only, brand-gradient FAB used by the shell, Account Details (still preselects the account, key `account-details-add-transaction` kept) and standalone History (preselects the account when filtered).
 - Test: `Account Details uses the shared transaction tile and FAB`. `flutter analyze` clean; `flutter test` 218 passed.
 - No schema, dependency or `pubspec.yaml` changes; app version remains `1.1.0+2`.
+
+
+## History day-card refresh — 2026-11-28
+
+- Approved branch: `feature/20261128/ui-refresh`; PR target: `development/20261128`.
+- Scope: History only. Home, Accounts, Add Transaction, MyKhata, Transaction Details, and shared global typography token values are unchanged.
+- Layout: one AppCard per date; inline non-sticky Today / Yesterday / DD MMM YYYY header; signed whole-rupee day net; compact CategoryIconBadge rows; floating + snap SliverAppBar for search, filter, Trash and type selector; month/year picker with Jump to date; Top pill.
+- Preserved reactive Drift stream, monthly totals independent of list filters, Account / Category / date filters, Clear / Apply, removable chips, shimmer, empty states, Trash navigation, and existing Transaction Details soft-delete / Undo.
+- Swipe-to-trash is explicitly NOT part of this implementation. History rows have no Dismissible and no row-level Trash action. Existing regression test asserting swipe does not delete is retained.
+- Expense progress is zero when income is zero. No new token values, packages, schema or migration. Drift schemaVersion remains 4.
+- Added widget tests for seeded Groceries / Housing & Utilities icon mapping through the History projection, Today / Yesterday day-net labels and semantic colors, seven-group row visibility / hit testing, Top pill, zero-income progress, and active-search empty state.
+- Screenshot capture must keep `toImage`, `toByteData`, and file writes inside `tester.runAsync`. No timeout increase is an acceptable workaround.
+- Validation: not yet run. Record the exact GitHub Actions workflow run number and per-step result here after CI completes. Do not mark Done until full CI is green and the user approves the APK.
+
+
+## Run #453 and #455 RCA — formatter auto-commit and stale PR validation (2026-11-28)
+
+- Run #453: [Flutter validation #453](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46147639026). The Format job found Dart formatting differences in the new History page and History widget tests, formatted those two files, and pushed auto-format commit `62ea996`. The job intentionally exited non-zero after the auto-format push and started fresh workflow run #456. Analyze passed on the pre-format source; the full Tests step was still running when this RCA was written.
+- Run #455: [Flutter validation #455](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46147672157). This concurrent PR-triggered run checked out the pre-format commit `4408227`; its Format step therefore reported the same two formatting differences. It is not the authoritative validation for the formatted head.
+- Run #456: [Flutter validation #456](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46147739981). This workflow-dispatch run checks the auto-formatted head `62ea996`. Format passed; Analyze and Tests are pending/in progress. Record final step outcomes after completion.
+- Follow-up visual refinement: position the Top pill at the bottom-left so it cannot overlap History's existing bottom-right Add Transaction FAB. No other screen or shared FAB code is changed.
+
+
+## Run #456 RCA — flow-control lint in History (2026-11-28)
+
+- Run: [Flutter validation #456](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46147739981)
+- Flutter 3.47.9 setup, dependency resolution, Drift code generation, generated-file verification, and Dart formatting passed.
+- Analyze failed with three `curly_braces_in_flow_control_structures` infos in `lib/features/transactions/presentation/history_page.dart`: the date-picker result branch, the post-frame scroll-to-day branch, and the date-range filter early return used single-statement `if` bodies.
+- Tests were skipped because Analyze exited non-zero. No generated Drift changes were reported and schemaVersion remained 4.
+- Correction: add braces around all three conditional bodies without changing behavior. Re-run the complete validation on the corrected head.
+
+
+## Run #462 RCA — History widget-test timeout and masked summary count (2026-11-28)
+
+- Run: [Flutter validation #462](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46147974325)
+- Format and Analyze passed. Drift code generation and generated-file verification passed.
+- Full widget tests reported three failures. The primary failure was `History day cards keep rows visible and hit-testable`: it used the last global `Scrollable` finder, which did not reliably target History's own CustomScrollView. The test remained in `scrollUntilVisible` until the default 10-minute timeout, then teardown reported a pending timer. The subsequent Top-pill test's `!inTest` assertion was a cascading test-binding failure after that timeout, not independent evidence of a Top-pill production defect.
+- The day-card regression test now scopes its Scrollable finder to the History CustomScrollView, uses bounded fixed-duration pumps instead of settling the repeating app animations, explicitly sets a 390×844 logical-pixel phone viewport, and has a 30-second test timeout.
+- The Top-pill test now uses bounded fixed-duration pumps for the scroll and return animation, avoiding global `pumpAndSettle` in a screen with repeating animations; it also has a 30-second timeout.
+- `Hide amounts masks History and Transaction details` expected three masked values on History, but the refreshed UI correctly renders four: monthly income, monthly expense, day net, and the transaction row. The test now expects four on History and five after Transaction Details is pushed.
+- Tests and this log only. No production `lib/` files, packages, schema, migrations, or global design tokens changed. Keep schemaVersion 4 and the one-commit feature-branch constraint.
+- Re-run the full CI suite. Do not mark History Done until all CI checks are green and the user has reviewed the APK.
