@@ -292,10 +292,12 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
     if (!_scrollController.hasClients) return;
     final targetIndex = dayKeys.indexOf(dayKey);
     if (targetIndex < 0) return;
-    final precedingExtent = dayKeys.take(targetIndex).fold<double>(
-      0,
-      (extent, key) => extent + 44 + (groups[key]!.length * 65),
-    );
+    final precedingExtent = dayKeys
+        .take(targetIndex)
+        .fold<double>(
+          0,
+          (extent, key) => extent + 44 + (groups[key]!.length * 65),
+        );
     final estimatedOffset = 330 + precedingExtent;
     final position = _scrollController.position;
     await _scrollController.animateTo(
