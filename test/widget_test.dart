@@ -1167,7 +1167,6 @@ void main() {
       image.dispose();
       tester.testTextInput.hide();
       FocusManager.instance.primaryFocus?.unfocus();
-      await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 1));
     },

@@ -539,3 +539,8 @@ User approval: implement Phases 1–3 first; stop for user review before beginni
 - Run #441 ([run](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46127061651)) passed Flutter 3.47.9 setup, Drift generation, generated-file verification, formatting, and Analyze. The screenshot test still timed out, while all other tests passed.
 - The checkpoint trace showed the timeout occurred at `pumpAndSettle` after hiding the test keyboard and unfocusing the amount TextField. The focused TextField cursor animation continuously schedules frames, so `pumpAndSettle` cannot reach quiescence.
 - Corrective test change: replace `pumpAndSettle` with a bounded 300ms pump, then explicitly unmount the form and pump 1ms. Screenshot generation and visual assertions remain unchanged.
+
+
+### Flutter validation run #442 — focus cleanup pump RCA
+- Run #442 ([run](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46127343844)) passed Flutter 3.47.9 setup, Drift generation, generated-file verification, formatting, and Analyze. The only test failure remained the Add Transaction screenshot test; all History tests passed.
+- The test's 300ms `WidgetTester.pump` after keyboard dismissal did not complete before the 30-second timeout, leaving the pump guarded call outstanding when the generic `pumpApp` teardown attempted another `pumpWidget`. The explicit intermediate pump is therefore removed; the test now hides the text input, unfocuses, and directly unmounts the form before a 1ms pump.
