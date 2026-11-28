@@ -13,7 +13,7 @@ This document describes the shared UI foundation used by Home and feature screen
 Use `AppTypography`: screen title 16px, section title 14px, balance 38px, transaction amount 16px, Add Transaction amount input 28px (the only approved exception), and supporting/field/metadata text 11px. Amounts use tabular figures. Do not introduce local font families or arbitrary font sizes for standard content.
 
 ## Spacing, radius, and elevation
-- Spacing: `AppSpacing.xs/sm/md/lg/xl/xxl` (4/8/16/24/32/40).
+- Spacing: `AppSpacing.xs/sm/md/lg/xl/xxl` (4/8/16/24/32/40); History day cards use `AppSpacing.cardInset` (12) and `AppSpacing.cardGap` (10).
 - Standard action visual height: `AppSpacing.buttonHeight` (40); interactive hit area: `AppSpacing.touchTarget` (48).
 - Radius: `AppRadius.sm/md/button/input/card/hero/pill`.
 - Card elevation: `AppShadows.card`; hero elevation is encapsulated by `GradientCard`.
@@ -47,7 +47,7 @@ GradientCard(
 - Use `AppCard`, `AmountText`, `EmptyState`, `AppTypography`, `AppColors`, `AppSpacing`, `AppRadius`, and `AppShadows` for transaction history presentation.
 - Keep the month selector compact and pill-shaped. Monthly income/expense totals represent the entire selected month and are independent of list filters.
 - Use a custom animated type selector and filter bottom sheets with explicit Clear/Apply actions. Render active Account, Category, and type filters as removable chips.
-- Group transactions with Flutter slivers and pinned `SliverPersistentHeader` date headings; do not add a sticky-header dependency.
+- Group transactions into one non-sticky `AppCard` per day using one `SliverList.builder`. Keep the day heading inline at the top of the card and build its rows in a `Column`; do not nest scrollables or add sticky-header dependencies.
 - Category icon/color may be projected from existing category metadata for History only. Fall back to the semantic income/expense arrow when no icon mapping exists.
 - Use built-in animation for shimmer placeholders; do not add a shimmer package.
 - Swipe-to-delete must use the repository's soft-delete operation and offer Undo through its existing restore operation. The Trash destination remains available.
@@ -64,3 +64,13 @@ GradientCard(
 - The standard `AppTypography.transactionAmount` remains 16px everywhere else, including History, Account Details, summaries, and Edit Transaction.
 - The Add Transaction Save action may opt into `PrimaryButton.gradient` with `AppColors.heroGradient`; all existing PrimaryButton callers remain solid by default.
 - Expense/Income selection, account selection, date shortcuts, amount quick-add controls, and category chips use built-in Flutter animation and shared semantic/theme colors.
+
+
+## History day-card and floating-toolbar pattern
+- The selected-month pill and monthly summary cards belong in the scroll-away content before the toolbar.
+- Search, filters, and the animated transaction-type selector belong in a floating + snap `SliverAppBar` with no pinned date headers.
+- Render each day as one `AppCard` with a neutral `ColorScheme` surface-container header, inline date label, signed semantic day net, and transaction rows separated by thin theme-outline dividers.
+- Rows use a 34px rounded semantic icon tile, 14px title, 11px secondary metadata, 16px signed amount, and at least a 48px touch target.
+- The Top pill pattern is a small bottom-centre overlay shown after 1.5 viewport heights; tapping animates the main scroll controller to zero.
+- Month/date jumping uses the built-in date picker and keyed day cards; when a selected date has no transaction, target the nearest earlier day that does.
+- Expense summary progress must be empty/neutral when the month has no income base. Do not represent expenses as 100% of an absent income base.

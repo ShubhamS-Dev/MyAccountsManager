@@ -412,3 +412,47 @@ User approval: implement Phases 1–3 first; stop for user review before beginni
 - Added an explicit pumpWidget(SizedBox.shrink()) and a 1ms pump at the end of the test body, after all assertions, so the live History provider is disposed before Flutter's post-body pending-timer invariant check. The existing teardown remains a defensive cleanup and closes the test database.
 - Next failure report must use the first primary error and its complete stack trace, alongside the last emitted printOnFailure checkpoint. Ignore later cascading Guarded function conflict / !inTest diagnostics unless independently reproduced.
 - This is diagnostic/synchronization instrumentation only; no production behavior or assertions for History removal, Trash persistence, Undo restoration, or persisted deletedAt clearing are weakened. Validate with a complete CI run before further changes.
+
+
+## History screen redesign — Step 0 inspection and implementation notes (2026-11-28)
+
+### Device observation and most probable cause
+- Device observation supplied for this task: the History screenshot shows only date rows (for example, 28 Nov, 27 Nov, ...), with approximately 126px vertical spacing and no transaction rows visible beneath the dates.
+- **most probable cause (not reproduced on device):** the per-date pinned `SliverPersistentHeader` architecture. The old layout creates one pinned header for every day, then a separate padded `SliverList` for that day's rows. This architecture is removed in favour of one day-card item per date in a single `SliverList.builder`; each card owns its inline header and row `Column`.
+- This is a source-level hypothesis, not a confirmed on-device reproduction. No statement is made that the old-layout defect was reproduced on an emulator or physical device.
+
+### Required _HistoryTile visibility inspection (before replacement)
+- The old `_HistoryTile` used a `Row` inside an `AppCard` whose width is constrained by the sliver viewport. Its middle `Expanded` therefore had bounded horizontal constraints; there was no unbounded Row/Expanded layout that would force the row to zero height.
+- The row contained a 40x40 category icon container, text column, amount, and popup menu. The card had vertical padding, so its intrinsic height was non-zero.
+- The `Dismissible` had a normal child row and an end-to-start background aligned to the right. The background did not cover the child at rest; `confirmDismiss` awaited the soft-delete operation. No `Opacity`, `Visibility`, or zero-size wrapper was found in the row path.
+- The date delegate used `minExtent == maxExtent == 42`, and its child Container filled that extent with centered text. No zero-height delegate/child mismatch was found.
+- Header text used `ColorScheme.onSurface` over `ColorScheme.surfaceContainer`; no explicit equal foreground/background color was found in the source. Runtime contrast on the affected device remains unverified.
+- Conclusion of inspection: no independent zero-height, hidden-opacity, unbounded-layout, or Dismissible-background defect was found in the inspected row/header code. The repeated pinned-header architecture remains the most probable layout-level explanation, pending device reproduction.
+
+### Category seed and icon resolver verification
+- The default category seed helper writes the category name and type but leaves nullable `iconKey` and `colorValue` unset. The History projection therefore legitimately falls back from `categoryIconKey` to `categoryName`.
+- Existing resolver mappings already covered the exact seeded names `Housing & Utilities` and `Groceries`; additional common normalized aliases were added for Housing & Utilities, Food & Dining, Health & Medical, Family & Gifts, Gifts & Rewards, and Travel & Stay. Truly unknown keys retain the income/expense directional fallback.
+- No seed migration, schema change, or Drift/repository change is needed.
+
+### Approved layout implementation
+- One `SliverList.builder` over sorted day keys; each item is a single `AppCard` with 12px horizontal inset and 10px inter-card gap, containing the inline date/net header and all rows in a `Column`. No nested scrollable and no pinned per-date headers.
+- Scroll-away month pill and full-month summary remain independent of search and filters. Search, filter action, Trash action, and All/Expense/Income selector move to a floating + snap `SliverAppBar`.
+- Built-in date picker uses the Jump to date help text. A keyed day card is targeted; when the selected date has no matching transaction, the nearest earlier day with transactions is selected.
+- Top pill appears after 1.5 viewport heights and animates the main scroll controller to zero.
+- Shared `AppCard`, `AmountText`, `SectionHeader`, `EmptyState`, `PrimaryButton`, and `CategoryChip` are used. The segmented selected state uses primary/onPrimary; unselected state uses surface/onSurfaceVariant. The shell FAB already used `AppColors.heroGradient` and `ColorScheme.onPrimary`, so its production implementation required no further change.
+- Expense progress is explicitly zero when monthly income is zero; the bar no longer communicates a misleading 100% ratio against a zero income base.
+
+### Old-layout regression baseline and CI
+- Added a six-date-group, 390x844 phone-viewport widget test before replacing the old layout. It checks row rectangles have positive height, intersect the viewport, are hit-testable, and accept vertical gestures while the old pinned-header implementation is still present.
+- Flutter validation run #425 (commit `cdecacc47bdfa0c001f79e4443dd1e8270691312`) installed Flutter 3.47.9, passed Drift generation, generated-file verification, and formatting, but Analyze stopped before tests because the new test declared a non-const `Rect.fromLTWH` at `test/widget_test.dart:566` (`prefer_const_constructors`). The test itself did not execute in this attempt.
+- Corrected the test-only lint by making the viewport Rect const and pushed a second old-layout baseline commit.
+- Flutter validation run #426 (commit `4f0daeec2bd00ba9387977337fb9c111e6b96fbc`, [run](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46123328287)) passed Drift generation, generated-file verification, formatting, and Analyze. The old-layout regression test then failed at `test/widget_test.dart:576`: after the first date-group row was found, scrolling to `Visible day 1 transaction` reached the `getRect` assertion with no matching row widget. This is a CI widget-test reproduction of the multi-day row-visibility problem in the old pinned-header layout; it is not a physical-device reproduction.
+- The same run later timed out (30 seconds) in the existing `Add Transaction amount typing keeps 28px prominence and captures screenshot` test. It occurred after the History regression failure; no direct causal link is established. Treat it as a separate baseline-suite failure until a subsequent full run shows whether it recurs.
+
+### Baseline CI failure RCA — run #425
+- Flutter 3.47.9 setup, Drift generation, generated-file verification, and Dart formatting passed. Analyze failed before tests on `test/widget_test.dart:566` because the test's `Rect.fromLTWH` could be const (`prefer_const_constructors`). Corrected by making the viewport Rect const; no production source was involved.
+
+### Baseline CI failure RCA — run #426
+- Analyze passed. The regression test demonstrated that the old layout could not expose the second date group's row after scrolling in the 390x844 test viewport. The assertion was at `tester.getRect(row)` because the finder was empty; this is the intended old-layout baseline signal, not a claim that the device screenshot was reproduced.
+- A later 30-second timeout occurred in the Add Transaction amount-typing screenshot test. It is recorded separately and must be checked again in the redesigned full-suite run; no unrelated test was skipped or deleted.
+

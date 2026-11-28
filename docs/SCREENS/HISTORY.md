@@ -4,18 +4,18 @@
 Show a month-scoped transaction history with quick search, type selection, Account and Category filters, and access to Transaction Trash.
 
 ## Layout
-- Month selector pill with previous/next navigation; future months are disabled.
+- Calendar month pill opens the built-in date picker with the Jump to date prompt; the selected date changes the displayed month and targets its day card or the nearest earlier day with transactions.
 - Income and Expense summary cards with compact progress bars.
 - Custom animated All / Expense / Income selector.
-- Search field and Account & Category filter bottom sheet.
+- Floating + snap toolbar with search, Account & Category filter action, Trash action, and animated All / Expense / Income selector.
 - Active Account, Category, and type selections appear as removable chips.
 - When search or any filter is active, show `Showing X of Y transactions`. Both counts are based on the already-loaded History list; no additional query is issued.
-- Transactions are grouped by date using Flutter slivers and pinned `SliverPersistentHeader` date labels.
-- Each transaction uses existing Category `iconKey` and `colorValue` from the History projection. If no icon mapping exists, use the income/expense directional arrow.
+- Transactions are grouped by day into one non-sticky `AppCard` per date. Each card owns its inline day header and transaction rows; the day list is a single `SliverList.builder` with no nested scrollables or pinned date headers.
+- Each row uses a 34px semantic income/expense icon tile, note title, `Category · Account` metadata, signed whole-rupee amount, and a 48px minimum touch target. Category icon resolution checks `iconKey` first and falls back to the seeded category name; the directional arrow is reserved for genuinely unknown values.
 - Existing transaction details/edit navigation and the Open Trash action remain available.
 
 ## Summary calculation
-Income and Expense totals always cover the entire selected month and are independent of search, Account, Category, and type filters. The existing calculation is retained.
+Income and Expense totals always cover the entire selected month and are independent of search, Account, Category, and type filters. Expense progress is empty when monthly income is zero so the bar does not imply a 100% ratio against an absent income base.
 
 ## Filters
 Account and Category filters open a bottom sheet. The current selection is highlighted. Clear resets both staged selections; Apply commits them. Active Account, Category, and type filters can also be removed individually from chips. Search and type selection retain their existing in-memory filtering behavior.
@@ -26,7 +26,7 @@ Account and Category filters open a bottom sheet. The current selection is highl
 - The existing Trash button and Transaction Trash page are unchanged. Permanent deletion remains available only in Trash.
 
 ## Empty and loading states
-- No transactions in the selected month: premium empty state with Add transaction CTA.
+- No transactions in History and no active search/filters: first-run empty state with Add transaction CTA.
 - No results after search/filters: separate empty state with Clear filters CTA.
 - Initial loading: built-in animated shimmer placeholders. No shimmer dependency is added.
 
@@ -34,12 +34,12 @@ Account and Category filters open a bottom sheet. The current selection is highl
 - Category icon and colour are exposed only in `TransactionHistoryItem`, the History repository projection. No Drift table/schema/migration changes.
 - No Account type field is assumed.
 - No new dependency is added.
-- Existing search, filters, month navigation, transaction routes, repository financial logic, and Trash workflow are preserved.
+- Existing search, filters, month/date navigation, transaction routes, repository financial logic, and Trash workflow are preserved.
 
 
 ## Widget-test coverage and label matching
 - The History summary renders metric captions in uppercase (`INCOME` and `EXPENSES`); widget tests assert the rendered labels rather than title-case source strings.
-- History widget coverage exercises previous/next month controls, monthly summary, search and clear-search, All/Expense/Income selection, Account and Category filter sheet sections, Account selection/removal chip, Clear/Apply, Trash tooltip, and the initial empty state.
+- History widget coverage exercises Jump to date picker, monthly summary, search and clear-search, All/Expense/Income selection, Account and Category filter sheet sections, Account selection/removal chip, Clear/Apply, Trash tooltip, and the initial empty state.
 - Bottom-sheet transitions are settled with `pumpAndSettle()`; the animated type selector uses its 220ms animation duration.
 
 - If a search or filter is active, an empty result always uses the `No matching transactions` state with `Clear filters`, even when the underlying History list itself is empty. The first-run `No transactions yet` state is reserved for an unfiltered empty list.
@@ -69,3 +69,15 @@ Account and Category filters open a bottom sheet. The current selection is highl
 
 ## Shared icon resolver
 - Category icon rendering uses resolveCategoryIcon from lib/app/icon_resolvers.dart. The mapping, category metadata preference, and income/expense fallback glyph are unchanged; only the resolver location is shared with Add Transaction.
+
+
+## Approved day-card refresh
+- The top, scroll-away area contains the selected-month pill (calendar icon and Jump to date picker) and monthly Income / Expense summary cards. Summary totals remain independent of search and filters.
+- Search, Account & Category filter action, Trash action, and animated All / Expense / Income selector live in a floating, snapping, non-pinned `SliverAppBar`.
+- Each date is rendered by one item in a single `SliverList.builder`. Each item is one `AppCard` with 12px horizontal margin and 10px between cards, containing an inline neutral-tinted day header and a `Column` of rows. There are no pinned per-date headers and no nested scrollables.
+- Day labels use Today, Yesterday, then DD MMM YYYY. Day net is the signed sum of income minus expenses and uses semantic positive/negative colors.
+- Category tiles use semantic income/expense tint and glyph colors. Existing seeded categories have nullable `iconKey` values; known category names are the intentional fallback input to the shared icon resolver. No schema or seed migration is required.
+- Jump to date switches the selected month and scrolls to the chosen day card, falling back to the nearest earlier day with transactions.
+- After 1.5 viewport heights of scroll, a bottom-centre Top pill appears and animates back to the beginning.
+- The built-in shimmer, first-run and no-results empty states, active-filter caption/chips, Account/Category Clear/Apply sheet, swipe-to-Trash, Undo, and reactive Drift stream are preserved.
+- Regression coverage includes six date groups on a phone-sized viewport with visible/hit-testable row assertions, day-card grouping and signed semantic totals, Top pill behavior, and search-active empty-state behavior.

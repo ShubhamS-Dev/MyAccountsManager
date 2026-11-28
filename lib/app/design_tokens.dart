@@ -29,6 +29,8 @@ abstract final class AppSpacing {
   static const lg = 24.0;
   static const xl = 32.0;
   static const xxl = 40.0;
+  static const cardInset = 12.0;
+  static const cardGap = 10.0;
   static const buttonHeight = 40.0;
   static const touchTarget = 48.0;
 }

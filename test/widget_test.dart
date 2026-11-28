@@ -452,19 +452,15 @@ void main() {
     expect(find.text('Monthly overview'), findsOneWidget);
     expect(find.text('INCOME'), findsOneWidget);
     expect(find.text('EXPENSES'), findsOneWidget);
-    expect(find.byTooltip('Previous month'), findsOneWidget);
-    expect(find.byTooltip('Next month'), findsOneWidget);
+    expect(find.byTooltip('Jump to date'), findsOneWidget);
 
     final monthLabel = find.textContaining(RegExp(r'202[0-9]'));
     expect(monthLabel, findsOneWidget);
-    final initialMonth = tester.widget<Text>(monthLabel).data;
-    await tester.tap(find.byTooltip('Previous month'));
+    await tester.tap(find.byTooltip('Jump to date'));
     await tester.pumpAndSettle();
-    expect(monthLabel, findsOneWidget);
-    expect(tester.widget<Text>(monthLabel).data, isNot(initialMonth));
-    await tester.tap(find.byTooltip('Next month'));
+    expect(find.text('Jump to date'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    expect(tester.widget<Text>(monthLabel).data, initialMonth);
 
     expect(find.text('Search note, Account or amount'), findsOneWidget);
     final searchField = find.byType(TextField);
@@ -472,6 +468,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byTooltip('Clear search'), findsOneWidget);
     expect(find.text('No matching transactions'), findsOneWidget);
+    expect(find.text('No transactions yet'), findsNothing);
     await tester.tap(find.byTooltip('Clear search'));
     await tester.pumpAndSettle();
 
@@ -485,12 +482,12 @@ void main() {
     await tester.tap(find.text('All'));
     await tester.pump(const Duration(milliseconds: 220));
 
-    expect(find.text('Account & Category filters'), findsOneWidget);
+    expect(find.byTooltip('Account & Category filters'), findsOneWidget);
     expect(find.byTooltip('Open Trash'), findsOneWidget);
     expect(find.text('No transactions yet'), findsOneWidget);
     expect(find.text('Add transaction'), findsOneWidget);
 
-    await tester.tap(find.text('Account & Category filters'));
+    await tester.tap(find.byTooltip('Account & Category filters'));
     await tester.pumpAndSettle();
     expect(find.text('Filter transactions'), findsOneWidget);
     expect(find.text('Account'), findsOneWidget);
@@ -498,13 +495,13 @@ void main() {
     expect(find.text('All Accounts'), findsOneWidget);
     expect(find.text('All Categories'), findsOneWidget);
     expect(
-      find.widgetWithText(ChoiceChip, 'Widget test Account'),
+      find.widgetWithText(CategoryChip, 'Widget test Account'),
       findsOneWidget,
     );
     expect(find.text('Clear'), findsOneWidget);
     expect(find.text('Apply'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Widget test Account'));
+    await tester.tap(find.widgetWithText(CategoryChip, 'Widget test Account'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Apply'));
     await tester.pumpAndSettle();
@@ -520,7 +517,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(accountChip, findsNothing);
 
-    await tester.tap(find.text('Account & Category filters'));
+    await tester.tap(find.byTooltip('Account & Category filters'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Clear'));
     await tester.pumpAndSettle();
@@ -544,6 +541,7 @@ void main() {
               .getSingle();
       final repository = TransactionsRepository(testDatabase);
       final today = DateTime.now();
+      final anchorDay = today.day < 6 ? 6 : today.day;
       for (var day = 0; day < 6; day++) {
         await repository.createTransaction(
           accountId: testAccount.id,
@@ -553,7 +551,7 @@ void main() {
           transactionDate: DateTime.utc(
             today.year,
             today.month,
-            today.day - day,
+            anchorDay - day,
           ).millisecondsSinceEpoch,
           note: 'Visible day $day transaction',
         );
@@ -580,12 +578,218 @@ void main() {
 
         // A vertical drag must reach the row and its parent scroll view;
         // Dismissible is horizontal and must not consume this gesture.
-        await tester.drag(row, const Offset(0, -2));
+        await tester.drag(row, const Offset(0, -24));
         await tester.pump();
       }
     },
     timeout: const Timeout(Duration(seconds: 45)),
   );
+
+  testWidgets(
+    'groups rows into Today and Yesterday cards with signed semantic day nets',
+    (tester) async {
+      final today = DateTime.now();
+      final todayTimestamp = DateTime.utc(
+        today.year,
+        today.month,
+        today.day,
+      ).millisecondsSinceEpoch;
+      final yesterdayTimestamp = todayTimestamp -
+          const Duration(days: 1).inMilliseconds;
+      final expenseCategory =
+          await (testDatabase.select(testDatabase.categories)
+                ..where((row) => row.type.equals('expense'))
+                ..where((row) => row.name.equals('Food & Dining')))
+              .getSingle();
+      final incomeCategory =
+          await (testDatabase.select(testDatabase.categories)
+                ..where((row) => row.type.equals('income'))
+                ..where((row) => row.name.equals('Salary')))
+              .getSingle();
+      final repository = TransactionsRepository(testDatabase);
+
+      await repository.createTransaction(
+        accountId: testAccount.id,
+        categoryId: incomeCategory.id,
+        type: 'income',
+        amountPaise: 800000,
+        transactionDate: todayTimestamp,
+        note: 'Today salary note',
+      );
+      await repository.createTransaction(
+        accountId: testAccount.id,
+        categoryId: expenseCategory.id,
+        type: 'expense',
+        amountPaise: 48600,
+        transactionDate: todayTimestamp,
+        note: 'Today grocery note',
+      );
+      await repository.createTransaction(
+        accountId: testAccount.id,
+        categoryId: expenseCategory.id,
+        type: 'expense',
+        amountPaise: 48600,
+        transactionDate: yesterdayTimestamp,
+        note: 'Yesterday grocery note',
+      );
+
+      await pumpApp(tester, liveHistory: true);
+      await tester.tap(find.text('History').last);
+      await pumpUntilFound(tester, find.text('Today salary note'));
+
+      final todayCard = find.byKey(
+        ValueKey('history-day-card-$todayTimestamp'),
+      );
+      expect(todayCard, findsOneWidget);
+      expect(find.descendant(of: todayCard, matching: find.text('Today')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: todayCard,
+          matching: find.text('Today salary note'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: todayCard,
+          matching: find.text('Today grocery note'),
+        ),
+        findsOneWidget,
+      );
+      final positiveNet = find.descendant(
+        of: todayCard,
+        matching: find.text('+₹7,514'),
+      );
+      expect(positiveNet, findsOneWidget);
+      expect(tester.widget<Text>(positiveNet).style?.color, AppColors.positive);
+      expect(
+        find.descendant(of: todayCard, matching: find.text('+₹8,000')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: todayCard, matching: find.text('-₹486')),
+        findsOneWidget,
+      );
+
+      final yesterdayCard = find.byKey(
+        ValueKey('history-day-card-$yesterdayTimestamp'),
+      );
+      await tester.scrollUntilVisible(
+        find.descendant(
+          of: yesterdayCard,
+          matching: find.text('Yesterday grocery note'),
+        ),
+        160,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(
+        find.descendant(
+          of: yesterdayCard,
+          matching: find.text('Yesterday'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: yesterdayCard,
+          matching: find.text('Yesterday grocery note'),
+        ),
+        findsOneWidget,
+      );
+      final negativeNet = find.descendant(
+        of: yesterdayCard,
+        matching: find.text('-₹486'),
+      );
+      expect(negativeNet, findsNWidgets(2));
+      for (var index = 0; index < 2; index++) {
+        expect(
+          tester.widget<Text>(negativeNet.at(index)).style?.color,
+          AppColors.negative,
+        );
+      }
+    },
+    timeout: const Timeout(Duration(seconds: 45)),
+  );
+
+  testWidgets(
+    'keeps Expense summary progress empty when monthly income is zero',
+    (tester) async {
+      final now = DateTime.now();
+      final category =
+          await (testDatabase.select(testDatabase.categories)
+                ..where((row) => row.type.equals('expense'))
+                ..where((row) => row.name.equals('Food & Dining')))
+              .getSingle();
+      await TransactionsRepository(testDatabase).createTransaction(
+        accountId: testAccount.id,
+        categoryId: category.id,
+        type: 'expense',
+        amountPaise: 125000,
+        transactionDate: DateTime.utc(now.year, now.month, now.day).millisecondsSinceEpoch,
+        note: 'Expense without income',
+      );
+
+      await pumpApp(tester, liveHistory: true);
+      await tester.tap(find.text('History').last);
+      await pumpUntilFound(tester, find.text('Expense without income'));
+
+      final progressBars = tester.widgetList<LinearProgressIndicator>(
+        find.byType(LinearProgressIndicator),
+      );
+      expect(progressBars, hasLength(2));
+      expect(progressBars.first.value, 0);
+      expect(progressBars.last.value, 0);
+    },
+    timeout: const Timeout(Duration(seconds: 45)),
+  );
+
+  testWidgets('shows the Top pill after scrolling and returns to the top', (
+    tester,
+  ) async {
+    final category =
+        await (testDatabase.select(testDatabase.categories)
+              ..where((row) => row.type.equals('expense'))
+              ..where((row) => row.name.equals('Food & Dining')))
+            .getSingle();
+    final repository = TransactionsRepository(testDatabase);
+    final now = DateTime.now();
+    final anchorDay = now.day < 20 ? 20 : now.day;
+    for (var day = 0; day < 20; day++) {
+      await repository.createTransaction(
+        accountId: testAccount.id,
+        categoryId: category.id,
+        type: 'expense',
+        amountPaise: 10000,
+        transactionDate: DateTime.utc(
+          now.year,
+          now.month,
+          anchorDay - day,
+        ).millisecondsSinceEpoch,
+        note: 'Top test day $day',
+      );
+    }
+
+    await pumpApp(tester, liveHistory: true);
+    await tester.tap(find.text('History').last);
+    await pumpUntilFound(tester, find.text('Top test day 0'));
+    expect(find.text('Top'), findsNothing);
+
+    await tester.scrollUntilVisible(
+      find.text('Top test day 19'),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Top'), findsOneWidget);
+
+    await tester.tap(find.text('Top'));
+    await tester.pumpAndSettle();
+    expect(find.text('Top'), findsNothing);
+    expect(
+      tester.getTopLeft(find.text('Monthly overview')).dy,
+      lessThan(200),
+    );
+  }, timeout: const Timeout(Duration(seconds: 45)));
 
   testWidgets('swiping a History row moves it to Trash and Undo restores it', (
     tester,

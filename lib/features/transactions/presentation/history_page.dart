@@ -21,10 +21,14 @@ class HistoryPage extends ConsumerStatefulWidget {
 
 class _HistoryPageState extends ConsumerState<HistoryPage> {
   final _search = TextEditingController();
+  final _scrollController = ScrollController();
+  final Map<int, GlobalKey> _dayCardKeys = {};
   String? _accountId;
   String? _category;
   String? _type;
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+  DateTime? _pendingJumpDate;
+  bool _showTopButton = false;
 
   static const _months = [
     'January',
@@ -42,7 +46,25 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_handleScroll);
+  }
+
+  void _handleScroll() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    final shouldShow = position.pixels > position.viewportDimension * 1.5;
+    if (shouldShow != _showTopButton && mounted) {
+      setState(() => _showTopButton = shouldShow);
+    }
+  }
+
+  @override
   void dispose() {
+    _scrollController
+      ..removeListener(_handleScroll)
+      ..dispose();
     _search.dispose();
     super.dispose();
   }
@@ -221,12 +243,12 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
-                      child: FilledButton(
+                      child: PrimaryButton(
+                        label: 'Apply',
                         onPressed: () => Navigator.pop(sheetContext, (
                           selectedAccount,
                           selectedCategory,
                         )),
-                        child: const Text('Apply'),
                       ),
                     ),
                   ],
@@ -242,6 +264,75 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
       _accountId = result.$1;
       _category = result.$2;
     });
+  }
+
+  Future<void> _selectJumpDate() async {
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: _month.year == DateTime.now().year &&
+              _month.month == DateTime.now().month
+          ? DateTime.now()
+          : DateTime(_month.year, _month.month, 1),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+      helpText: 'Jump to date',
+    );
+    if (selected == null || !mounted) return;
+    setState(() {
+      _month = DateTime(selected.year, selected.month);
+      _pendingJumpDate = selected;
+    });
+  }
+
+  Future<void> _scrollToDay(
+    int dayKey,
+    List<int> dayKeys,
+    Map<int, List<TransactionHistoryItem>> groups,
+  ) async {
+    if (!_scrollController.hasClients) return;
+    final targetIndex = dayKeys.indexOf(dayKey);
+    if (targetIndex < 0) return;
+    final precedingExtent = dayKeys.take(targetIndex).fold<double>(
+      0,
+      (extent, key) => extent + 58 + (groups[key]!.length * 62) + 10,
+    );
+    final estimatedOffset = 350 + precedingExtent;
+    var position = _scrollController.position;
+    await _scrollController.animateTo(
+      estimatedOffset.clamp(0.0, position.maxScrollExtent).toDouble(),
+      duration: const Duration(milliseconds: 420),
+      curve: Curves.easeInOut,
+    );
+
+    for (var attempt = 0; attempt < 8; attempt++) {
+      final targetContext = _dayCardKeys[dayKey]?.currentContext;
+      if (targetContext != null) {
+        await Scrollable.ensureVisible(
+          targetContext,
+          alignment: 0.08,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeInOut,
+        );
+        return;
+      }
+      final builtIndexes = <int>[
+        for (var index = 0; index < dayKeys.length; index++)
+          if (_dayCardKeys[dayKeys[index]]?.currentContext != null) index,
+      ];
+      if (builtIndexes.isEmpty) return;
+      position = _scrollController.position;
+      final direction = targetIndex > builtIndexes.last ? 1 : -1;
+      final nextOffset = (_scrollController.offset +
+              (position.viewportDimension * 0.8 * direction))
+          .clamp(0.0, position.maxScrollExtent)
+          .toDouble();
+      if (nextOffset == _scrollController.offset) return;
+      await _scrollController.animateTo(
+        nextOffset,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeInOut,
+      );
+    }
   }
 
   @override
@@ -309,15 +400,17 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
           return true;
         }).toList();
 
-        final groups = <String, List<TransactionHistoryItem>>{};
+        final groups = <int, List<TransactionHistoryItem>>{};
         for (final item in filtered) {
-          groups
-              .putIfAbsent(
-                DateOnly.format(item.transaction.transactionDate),
-                () => [],
-              )
-              .add(item);
+          final dayKey = DateOnly.toUtcEpochMilliseconds(
+            DateOnly.fromUtcEpochMilliseconds(
+              item.transaction.transactionDate,
+            ),
+          );
+          groups.putIfAbsent(dayKey, () => []).add(item);
         }
+        final dayKeys = groups.keys.toList()
+          ..sort((a, b) => b.compareTo(a));
         final categories =
             items.map((item) => item.categoryName).toSet().toList()..sort();
         final accountRows = accountsAsync.valueOrNull ?? const <AccountRow>[];
@@ -326,216 +419,293 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
             .map((account) => account.name)
             .firstOrNull;
 
-        return CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  AppSpacing.sm,
-                  AppSpacing.md,
-                  AppSpacing.sm,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+        final pendingJumpDate = _pendingJumpDate;
+        if (pendingJumpDate != null &&
+            pendingJumpDate.year == _month.year &&
+            pendingJumpDate.month == _month.month) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || _pendingJumpDate != pendingJumpDate) return;
+            _pendingJumpDate = null;
+            if (dayKeys.isEmpty) return;
+            final target = DateOnly.toUtcEpochMilliseconds(pendingJumpDate);
+            final targetKey =
+                dayKeys.where((key) => key <= target).firstOrNull ??
+                dayKeys.last;
+            _scrollToDay(targetKey, dayKeys, groups);
+          });
+        }
+
+        return Stack(
+          children: [
+            CustomScrollView(
+              controller: _scrollController,
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Expanded(
-                          child: Text(
-                            'Monthly overview',
-                            style: AppTypography.sectionTitle,
-                          ),
-                        ),
-                        _MonthPill(
-                          label: monthLabel,
-                          onPrevious: () => setState(
-                            () => _month = DateTime(
-                              _month.year,
-                              _month.month - 1,
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: SectionHeader(title: 'Monthly overview'),
                             ),
-                          ),
-                          onNext:
-                              _month.year == DateTime.now().year &&
-                                  _month.month == DateTime.now().month
-                              ? null
-                              : () => setState(
-                                  () => _month = DateTime(
-                                    _month.year,
-                                    _month.month + 1,
-                                  ),
-                                ),
+                            _MonthPill(
+                              label: monthLabel,
+                              onTap: _selectJumpDate,
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _SummaryCard(
-                            label: 'Income',
-                            amount: income,
-                            total: income + expense,
-                            color: AppColors.positive,
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: _SummaryCard(
-                            label: 'Expenses',
-                            amount: expense,
-                            total: income + expense,
-                            color: AppColors.negative,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    TextField(
-                      controller: _search,
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        hintText: 'Search note, Account or amount',
-                        prefixIcon: const Icon(Icons.search_rounded, size: 19),
-                        suffixIcon: query.isEmpty
-                            ? null
-                            : IconButton(
-                                tooltip: 'Clear search',
-                                onPressed: () {
-                                  _search.clear();
-                                  setState(() {});
-                                },
-                                icon: const Icon(Icons.close_rounded, size: 18),
+                        const SizedBox(height: AppSpacing.sm),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _SummaryCard(
+                                label: 'Income',
+                                amount: income,
+                                total: income + expense,
+                                incomeBase: income,
+                                color: AppColors.positive,
                               ),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _TypeSegment(
-                            value: _type,
-                            onChanged: (value) => setState(() => _type = value),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        IconButton.filledTonal(
-                          tooltip: 'Open Trash',
-                          onPressed: () => context.push('/transactions/trash'),
-                          icon: const Icon(Icons.delete_outline_rounded),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: _SummaryCard(
+                                label: 'Expenses',
+                                amount: expense,
+                                total: income + expense,
+                                incomeBase: income,
+                                color: AppColors.negative,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                    const SizedBox(height: AppSpacing.sm),
-                    OutlinedButton.icon(
-                      onPressed: accountsAsync.when(
-                        data: (rows) =>
-                            () => _openFilters(
-                              accounts: rows,
-                              categories: categories,
-                            ),
-                        loading: () => null,
-                        error: (error, stack) => null,
-                      ),
-                      icon: const Icon(Icons.tune_rounded, size: 17),
-                      label: const Text('Account & Category filters'),
+                  ),
+                ),
+                SliverAppBar(
+                  floating: true,
+                  snap: true,
+                  pinned: false,
+                  automaticallyImplyLeading: false,
+                  toolbarHeight: 124,
+                  titleSpacing: 0,
+                  backgroundColor: colors.surface,
+                  title: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
                     ),
-                    if (_accountId != null ||
-                        _category != null ||
-                        _type != null) ...[
-                      const SizedBox(height: AppSpacing.xs),
-                      Wrap(
-                        spacing: AppSpacing.sm,
-                        runSpacing: AppSpacing.xs,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextField(
+                          controller: _search,
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(
+                            hintText: 'Search note, Account or amount',
+                            prefixIcon: const Icon(
+                              Icons.search_rounded,
+                              size: 19,
+                            ),
+                            suffixIcon: query.isEmpty
+                                ? null
+                                : IconButton(
+                                    tooltip: 'Clear search',
+                                    onPressed: () {
+                                      _search.clear();
+                                      setState(() {});
+                                    },
+                                    icon: const Icon(
+                                      Icons.close_rounded,
+                                      size: 18,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _TypeSegment(
+                                value: _type,
+                                onChanged: (value) =>
+                                    setState(() => _type = value),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            IconButton.filledTonal(
+                              tooltip: 'Account & Category filters',
+                              onPressed: accountsAsync.when(
+                                data: (rows) => () => _openFilters(
+                                  accounts: rows,
+                                  categories: categories,
+                                ),
+                                loading: () => null,
+                                error: (error, stack) => null,
+                              ),
+                              icon: const Icon(Icons.tune_rounded),
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            IconButton.filledTonal(
+                              tooltip: 'Open Trash',
+                              onPressed: () =>
+                                  context.push('/transactions/trash'),
+                              icon: const Icon(Icons.delete_outline_rounded),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (_accountId != null ||
+                    _category != null ||
+                    _type != null ||
+                    _hasFilters)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        AppSpacing.xs,
+                        AppSpacing.md,
+                        AppSpacing.sm,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (_accountId != null)
-                            _SelectedFilterChip(
-                              label: selectedAccountName ?? 'Account',
-                              onRemove: () => setState(() => _accountId = null),
+                          if (_accountId != null ||
+                              _category != null ||
+                              _type != null)
+                            Wrap(
+                              spacing: AppSpacing.sm,
+                              runSpacing: AppSpacing.xs,
+                              children: [
+                                if (_accountId != null)
+                                  _SelectedFilterChip(
+                                    label: selectedAccountName ?? 'Account',
+                                    onRemove: () =>
+                                        setState(() => _accountId = null),
+                                  ),
+                                if (_category != null)
+                                  _SelectedFilterChip(
+                                    label: _category!,
+                                    onRemove: () =>
+                                        setState(() => _category = null),
+                                  ),
+                                if (_type != null)
+                                  _SelectedFilterChip(
+                                    label: _type == 'income'
+                                        ? 'Income'
+                                        : 'Expense',
+                                    onRemove: () =>
+                                        setState(() => _type = null),
+                                  ),
+                              ],
                             ),
-                          if (_category != null)
-                            _SelectedFilterChip(
-                              label: _category!,
-                              onRemove: () => setState(() => _category = null),
+                          if (_hasFilters) ...[
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(
+                              'Showing ${filtered.length} of ${items.where((item) => item.transaction.transactionDate >= from && item.transaction.transactionDate <= through).length} transactions',
+                              style: AppTypography.metadata.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
                             ),
-                          if (_type != null)
-                            _SelectedFilterChip(
-                              label: _type == 'income' ? 'Income' : 'Expense',
-                              onRemove: () => setState(() => _type = null),
-                            ),
+                          ],
                         ],
                       ),
-                    ],
-                    if (_hasFilters) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        'Showing ${filtered.length} of ${items.where((item) => item.transaction.transactionDate >= from && item.transaction.transactionDate <= through).length} transactions',
-                        style: AppTypography.metadata.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            const SliverToBoxAdapter(child: Divider(height: 1)),
-            if (filtered.isEmpty)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: items.isEmpty && !_hasFilters
-                    ? EmptyState(
-                        title: 'No transactions yet',
-                        message: 'Start tracking your income and expenses.',
-                        icon: Icons.receipt_long_rounded,
-                        actionLabel: 'Add transaction',
-                        onAction: () => context.push('/transaction/new'),
-                      )
-                    : EmptyState(
-                        title: 'No matching transactions',
-                        message: 'Try clearing your filters or search.',
-                        icon: Icons.filter_alt_off_rounded,
-                        actionLabel: 'Clear filters',
-                        onAction: () => setState(() {
-                          _accountId = null;
-                          _category = null;
-                          _type = null;
-                          _search.clear();
-                        }),
-                      ),
-              )
-            else
-              for (final group in groups.entries) ...[
-                SliverPersistentHeader(
-                  pinned: true,
-                  delegate: _DateHeaderDelegate(group.key),
-                ),
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    AppSpacing.xs,
-                    AppSpacing.md,
-                    0,
+                    ),
                   ),
-                  sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate((context, index) {
-                      final item = group.value[index];
-                      return _HistoryTile(
-                        key: ValueKey(item.transaction.id),
-                        item: item,
-                        onTap: () =>
-                            context.push('/transaction/${item.transaction.id}'),
-                        onEdit: () => context.push(
-                          '/transaction/${item.transaction.id}/edit',
-                        ),
-                        onTrash: () => _confirmTrash(item),
-                        onSwipeDelete: () => _moveToTrash(item),
-                      );
-                    }, childCount: group.value.length),
+                if (filtered.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: items.isEmpty && !_hasFilters
+                        ? EmptyState(
+                            title: 'No transactions yet',
+                            message:
+                                'Start tracking your income and expenses.',
+                            icon: Icons.receipt_long_rounded,
+                            actionLabel: 'Add transaction',
+                            onAction: () =>
+                                context.push('/transaction/new'),
+                          )
+                        : EmptyState(
+                            title: 'No matching transactions',
+                            message:
+                                'Try clearing your filters or search.',
+                            icon: Icons.filter_alt_off_rounded,
+                            actionLabel: 'Clear filters',
+                            onAction: () => setState(() {
+                              _accountId = null;
+                              _category = null;
+                              _type = null;
+                              _search.clear();
+                            }),
+                          ),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.cardInset,
+                      AppSpacing.xs,
+                      AppSpacing.cardInset,
+                      0,
+                    ),
+                    sliver: SliverList.builder(
+                      itemCount: dayKeys.length,
+                      itemBuilder: (context, index) {
+                        final dayKey = dayKeys[index];
+                        return Padding(
+                          key: ValueKey('history-day-padding-$dayKey'),
+                          padding: const EdgeInsets.only(
+                            bottom: AppSpacing.cardGap,
+                          ),
+                          child: _DayCard(
+                            key: _dayCardKeys.putIfAbsent(
+                              dayKey,
+                              () => GlobalKey(),
+                            ),
+                            dayKey: dayKey,
+                            items: groups[dayKey]!,
+                            onTap: (item) => context.push(
+                              '/transaction/${item.transaction.id}',
+                            ),
+                            onEdit: (item) => context.push(
+                              '/transaction/${item.transaction.id}/edit',
+                            ),
+                            onTrash: _confirmTrash,
+                            onSwipeDelete: _moveToTrash,
+                          ),
+                        );
+                      },
+                    ),
                   ),
+                const SliverToBoxAdapter(
+                  child: SizedBox(height: 100),
                 ),
               ],
-            const SliverToBoxAdapter(child: SizedBox(height: 100)),
+            ),
+            if (_showTopButton)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: AppSpacing.md,
+                child: Center(
+                  child: _TopPill(
+                    onTap: () => _scrollController.animateTo(
+                      0,
+                      duration: const Duration(milliseconds: 420),
+                      curve: Curves.easeOutCubic,
+                    ),
+                  ),
+                ),
+              ),
           ],
         );
       },
@@ -544,43 +714,60 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
 }
 
 class _MonthPill extends StatelessWidget {
-  const _MonthPill({
-    required this.label,
-    required this.onPrevious,
-    required this.onNext,
-  });
+  const _MonthPill({required this.label, required this.onTap});
 
   final String label;
-  final VoidCallback onPrevious;
-  final VoidCallback? onNext;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.surface,
-      borderRadius: BorderRadius.circular(AppRadius.pill),
-      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          tooltip: 'Previous month',
-          onPressed: onPrevious,
-          icon: const Icon(Icons.chevron_left_rounded, size: 19),
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: 'Jump to date',
+      child: Material(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          child: Container(
+            constraints: const BoxConstraints(
+              minHeight: AppSpacing.touchTarget,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              border: Border.all(color: scheme.outlineVariant),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.calendar_month_rounded,
+                  size: 17,
+                  color: scheme.primary,
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Text(
+                  label,
+                  style: AppTypography.fieldValue.copyWith(
+                    color: scheme.onSurface,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 18,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
         ),
-        Text(
-          label,
-          style: AppTypography.fieldValue.copyWith(fontWeight: FontWeight.w700),
-        ),
-        IconButton(
-          tooltip: 'Next month',
-          onPressed: onNext,
-          icon: const Icon(Icons.chevron_right_rounded, size: 19),
-        ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class _SummaryCard extends StatelessWidget {
@@ -588,17 +775,21 @@ class _SummaryCard extends StatelessWidget {
     required this.label,
     required this.amount,
     required this.total,
+    required this.incomeBase,
     required this.color,
   });
 
   final String label;
   final int amount;
   final int total;
+  final int incomeBase;
   final Color color;
 
   @override
   Widget build(BuildContext context) {
-    final progress = total == 0 ? 0.0 : (amount / total).clamp(0.0, 1.0);
+    final progress = total == 0 || (label == 'Expenses' && incomeBase == 0)
+        ? 0.0
+        : (amount / total).clamp(0.0, 1.0);
     return AppCard(
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
@@ -642,7 +833,7 @@ class _TypeSegment extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Row(
@@ -682,7 +873,7 @@ class _SegmentOption extends StatelessWidget {
     decoration: BoxDecoration(
       color: selected
           ? Theme.of(context).colorScheme.primary
-          : Theme.of(context).colorScheme.surfaceContainerHighest,
+          : Theme.of(context).colorScheme.surface,
       borderRadius: BorderRadius.circular(AppRadius.sm),
       boxShadow: selected ? AppShadows.card : null,
     ),
@@ -718,11 +909,11 @@ class _FilterOption extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => ChoiceChip(
-    label: Text(label, style: AppTypography.fieldValue),
+  Widget build(BuildContext context) => CategoryChip(
+    label: label,
+    icon: Icons.label_outline_rounded,
     selected: selected,
-    onSelected: (_) => onTap(),
-    showCheckmark: true,
+    onTap: onTap,
   );
 }
 
@@ -740,48 +931,110 @@ class _SelectedFilterChip extends StatelessWidget {
   );
 }
 
-class _DateHeaderDelegate extends SliverPersistentHeaderDelegate {
-  _DateHeaderDelegate(this.label);
-
-  final String label;
-
-  @override
-  double get minExtent => 42;
-
-  @override
-  double get maxExtent => 42;
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      alignment: Alignment.centerLeft,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-      color: scheme.surfaceContainer,
-      child: Text(
-        label,
-        style: AppTypography.sectionTitle.copyWith(color: scheme.onSurface),
-      ),
-    );
-  }
-
-  @override
-  bool shouldRebuild(covariant _DateHeaderDelegate oldDelegate) =>
-      oldDelegate.label != label;
+String _formatWholeRupees(int amountPaise) {
+  final wholeRupees = amountPaise.abs() ~/ 100;
+  return MoneyFormatter.formatPaise(wholeRupees * 100);
 }
 
-class _HistoryTile extends StatelessWidget {
-  const _HistoryTile({
-    required this.item,
+class _DayCard extends StatelessWidget {
+  const _DayCard({
+    required this.dayKey,
+    required this.items,
     required this.onTap,
     required this.onEdit,
     required this.onTrash,
     required this.onSwipeDelete,
     super.key,
+  });
+
+  final int dayKey;
+  final List<TransactionHistoryItem> items;
+  final ValueChanged<TransactionHistoryItem> onTap;
+  final ValueChanged<TransactionHistoryItem> onEdit;
+  final ValueChanged<TransactionHistoryItem> onTrash;
+  final Future<bool> Function(TransactionHistoryItem) onSwipeDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final today = DateOnly.toUtcEpochMilliseconds(DateTime.now());
+    final yesterday = today - const Duration(days: 1).inMilliseconds;
+    final label = dayKey == today
+        ? 'Today'
+        : dayKey == yesterday
+        ? 'Yesterday'
+        : DateOnly.format(dayKey);
+    final dayNet = items.fold<int>(
+      0,
+      (total, item) => total +
+          (item.transaction.type == 'income'
+              ? item.transaction.amountPaise
+              : -item.transaction.amountPaise),
+    );
+    final netColor = dayNet >= 0 ? AppColors.positive : AppColors.negative;
+    final netText = '${dayNet >= 0 ? '+' : '-'}${_formatWholeRupees(dayNet)}';
+
+    return AppCard(
+      key: ValueKey('history-day-card-$dayKey'),
+      padding: EdgeInsets.zero,
+      radius: AppRadius.card,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              color: scheme.surfaceContainerHighest,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: AppTypography.body.copyWith(
+                        color: scheme.onSurface,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  AmountText(
+                    netText,
+                    color: netColor,
+                    style: AppTypography.body.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            for (var index = 0; index < items.length; index++) ...[
+              if (index > 0)
+                Divider(height: 1, color: scheme.outlineVariant),
+              _HistoryRow(
+                item: items[index],
+                onTap: () => onTap(items[index]),
+                onEdit: () => onEdit(items[index]),
+                onTrash: () => onTrash(items[index]),
+                onSwipeDelete: () => onSwipeDelete(items[index]),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HistoryRow extends StatelessWidget {
+  const _HistoryRow({
+    required this.item,
+    required this.onTap,
+    required this.onEdit,
+    required this.onTrash,
+    required this.onSwipeDelete,
   });
 
   final TransactionHistoryItem item;
@@ -794,92 +1047,134 @@ class _HistoryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final transaction = item.transaction;
     final income = transaction.type == 'income';
-    final fallbackColor = income ? AppColors.positive : AppColors.negative;
-    final categoryColor = item.categoryColorValue == null
-        ? fallbackColor
-        : Color(item.categoryColorValue!);
+    final semanticColor = income ? AppColors.positive : AppColors.negative;
     final categoryIcon = resolveCategoryIcon(
       item.categoryIconKey ?? item.categoryName,
       income: income,
     );
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: Dismissible(
-        key: ValueKey('dismiss-${transaction.id}'),
-        direction: DismissDirection.endToStart,
-        background: Container(
-          alignment: Alignment.centerRight,
-          padding: const EdgeInsets.only(right: AppSpacing.lg),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.errorContainer,
-            borderRadius: BorderRadius.circular(AppRadius.card),
-          ),
-          child: Icon(
-            Icons.delete_outline_rounded,
-            color: Theme.of(context).colorScheme.onErrorContainer,
+
+    return Dismissible(
+      key: ValueKey('dismiss-${transaction.id}'),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: AppSpacing.lg),
+        color: Theme.of(context).colorScheme.errorContainer,
+        child: Icon(
+          Icons.delete_outline_rounded,
+          color: Theme.of(context).colorScheme.onErrorContainer,
+        ),
+      ),
+      confirmDismiss: (_) => onSwipeDelete(),
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSpacing.touchTarget),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: semanticColor.withValues(alpha: .12),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                  ),
+                  child: Icon(
+                    categoryIcon,
+                    size: 18,
+                    color: semanticColor,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        transaction.note?.isNotEmpty == true
+                            ? transaction.note!
+                            : item.categoryName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.sectionTitle.copyWith(
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${item.categoryName} · ${item.accountName}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.metadata.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                AmountText(
+                  income
+                      ? '+${_formatWholeRupees(transaction.amountPaise)}'
+                      : '-${_formatWholeRupees(transaction.amountPaise)}',
+                  color: semanticColor,
+                ),
+                PopupMenuButton<String>(
+                  tooltip: 'Transaction actions',
+                  onSelected: (action) {
+                    if (action == 'edit') onEdit();
+                    if (action == 'trash') onTrash();
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'edit', child: Text('Edit')),
+                    PopupMenuItem(value: 'trash', child: Text('Move to Trash')),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
-        confirmDismiss: (_) => onSwipeDelete(),
-        child: AppCard(
+      ),
+    );
+  }
+}
+
+class _TopPill extends StatelessWidget {
+  const _TopPill({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.primary,
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
             vertical: AppSpacing.sm,
           ),
-          onTap: onTap,
           child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: categoryColor.withValues(alpha: .12),
-                ),
-                child: Icon(categoryIcon, size: 19, color: categoryColor),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      transaction.note?.isNotEmpty == true
-                          ? transaction.note!
-                          : item.categoryName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.fieldValue.copyWith(
-                        color: Theme.of(context).colorScheme.onSurface,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${item.categoryName} · ${item.accountName}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.metadata.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              Icon(Icons.arrow_upward_rounded, size: 16, color: scheme.onPrimary),
               const SizedBox(width: AppSpacing.xs),
-              AmountText(
-                '${income ? '+' : '-'}${MoneyFormatter.formatPaise(transaction.amountPaise)}',
-                color: income ? AppColors.positive : AppColors.negative,
-              ),
-              PopupMenuButton<String>(
-                tooltip: 'Transaction actions',
-                onSelected: (action) {
-                  if (action == 'edit') onEdit();
-                  if (action == 'trash') onTrash();
-                },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'edit', child: Text('Edit')),
-                  PopupMenuItem(value: 'trash', child: Text('Move to Trash')),
-                ],
+              Text(
+                'Top',
+                style: AppTypography.fieldValue.copyWith(
+                  color: scheme.onPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ],
           ),

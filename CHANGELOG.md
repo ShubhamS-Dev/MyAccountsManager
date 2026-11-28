@@ -12,7 +12,7 @@
 
 ### History screen — premium UI refresh
 - Added month pill, monthly summary cards, animated type selector, filter bottom sheet, removable filter chips, and filtered-result count.
-- Added pinned date-group headers, category icon/colour presentation, swipe-to-trash with Undo, shimmer loading, and separate first-run/no-results empty states.
+- Added non-sticky day cards with inline date/net headers, category icon presentation, swipe-to-trash with Undo, shimmer loading, and separate first-run/no-results empty states.
 - Monthly totals continue to represent the full selected month regardless of active filters.
 - Expanded History widget coverage for month navigation, search, type selection, Account/Category filters, removable chips, Trash access, and empty state.
 - Corrected empty-state selection so active search/filters show the no-results state even when there are no stored transactions.
@@ -35,3 +35,6 @@
 - Aligned the rupee symbol, amount and hint to the dedicated 28px amount typography; added a CI-captured screenshot while an amount is entered.
 - Applied per-category icon tints and distinct Transportation / Vehicle Maintenance / Others icon mappings through the shared resolver used by History.
 - Reduced the horizontal Account card selector height from 76px to 68px.
+
+- Replaced per-date pinned headers with one `SliverList.builder` of day cards; moved search/filter/type controls into a floating + snap toolbar, added Jump to date and the scroll-triggered Top pill, and retained monthly summary independence from filters.
+- Corrected expense progress when monthly income is zero, added phone-viewport row visibility/hit-test regression coverage, and expanded tests for day grouping, signed day nets, semantic colors, and Top navigation.

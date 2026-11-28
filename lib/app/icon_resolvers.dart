@@ -28,8 +28,10 @@ IconData resolveCategoryIcon(String? key, {required bool income}) {
     case 'restaurant':
     case 'food_dining':
     case 'food & dining':
+    case 'food_and_dining':
       return Icons.restaurant_rounded;
     case 'groceries':
+    case 'grocery_shopping':
     case 'grocery':
       return Icons.shopping_basket_rounded;
     case 'shopping':
@@ -46,6 +48,8 @@ IconData resolveCategoryIcon(String? key, {required bool income}) {
     case 'housing':
     case 'housing_utilities':
     case 'housing & utilities':
+    case 'housing and utilities':
+    case 'housing_and_utilities':
       return Icons.home_rounded;
     case 'household':
       return Icons.chair_alt_rounded;
@@ -53,6 +57,7 @@ IconData resolveCategoryIcon(String? key, {required bool income}) {
     case 'medical':
     case 'health_medical':
     case 'health & medical':
+    case 'health_and_medical':
       return Icons.medical_services_rounded;
     case 'salary':
     case 'business':
@@ -61,14 +66,17 @@ IconData resolveCategoryIcon(String? key, {required bool income}) {
     case 'gift':
     case 'family_gifts':
     case 'family & gifts':
+    case 'family_and_gifts':
     case 'gifts_rewards':
     case 'gifts & rewards':
+    case 'gifts_and_rewards':
       return Icons.card_giftcard_rounded;
     case 'education':
       return Icons.school_rounded;
     case 'travel':
     case 'travel_stay':
     case 'travel & stay':
+    case 'travel_and_stay':
       return Icons.flight_rounded;
     case 'entertainment':
       return Icons.movie_rounded;
