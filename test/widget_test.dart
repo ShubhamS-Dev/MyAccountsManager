@@ -867,10 +867,7 @@ void main() {
 
     final todayKey = DateOnly.toUtcEpochMilliseconds(todayDate);
     final yesterdayKey = DateOnly.toUtcEpochMilliseconds(yesterday);
-    expect(
-      find.text('${DateOnly.format(todayKey)} (Today)'),
-      findsOneWidget,
-    );
+    expect(find.text('${DateOnly.format(todayKey)} (Today)'), findsOneWidget);
     expect(
       find.text('${DateOnly.format(yesterdayKey)} (Yesterday)'),
       findsOneWidget,
