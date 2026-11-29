@@ -1984,6 +1984,7 @@ void main() {
     expect(find.text('Include scheduled'), findsOneWidget);
 
     await tester.tap(find.text('Try Simple view'));
+    await pumpUntilFound(tester, find.text('Month'));
     final simpleReports = find.byType(SimpleReportsPage);
     final categoryHeader = find.descendant(
       of: simpleReports,
@@ -2217,7 +2218,7 @@ Future<void> revealCategoryInMenu(WidgetTester tester, String name) async {
     80,
     scrollable: find.descendant(
       of: find.byKey(const ValueKey('category-dropdown-menu')),
-      matching: find.byType(ListView),
+      matching: find.byType(Scrollable),
     ),
   );
 }
