@@ -865,12 +865,18 @@ void main() {
     await pumpApp(tester, historyItems: items);
     await openHistory(tester);
 
-    expect(find.text('Today'), findsOneWidget);
-    expect(find.text('Yesterday'), findsOneWidget);
-    expect(find.text('+₹375'), findsOneWidget);
-    expect(find.text('-₹200'), findsOneWidget);
     final todayKey = DateOnly.toUtcEpochMilliseconds(todayDate);
     final yesterdayKey = DateOnly.toUtcEpochMilliseconds(yesterday);
+    expect(
+      find.text('${DateOnly.format(todayKey)} (Today)'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('${DateOnly.format(yesterdayKey)} (Yesterday)'),
+      findsOneWidget,
+    );
+    expect(find.text('+₹375'), findsOneWidget);
+    expect(find.text('-₹200'), findsOneWidget);
     expect(
       tester
           .widget<AmountText>(find.byKey(ValueKey('history-day-net-$todayKey')))
@@ -1661,6 +1667,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 200));
       await openCategoryDropdown(tester);
+      await revealCategoryInMenu(tester, 'Salary');
       await tester.tap(find.text('Salary').last);
       await tester.pumpAndSettle();
       await scrollFormToTop(tester);
@@ -1737,6 +1744,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 200));
       await openCategoryDropdown(tester);
+      await revealCategoryInMenu(tester, 'Salary');
 
       expect(find.text('Food & Dining'), findsNothing);
       expect(find.text('Salary'), findsWidgets);
@@ -1956,9 +1964,10 @@ void main() {
     tester,
   ) async {
     await seedExpense('Simple expense', 12345);
-    final incomeCategory = await (testDatabase.select(
+    final incomeCategories = await (testDatabase.select(
       testDatabase.categories,
-    )..where((row) => row.type.equals('income'))).getSingle();
+    )..where((row) => row.type.equals('income'))).get();
+    final incomeCategory = incomeCategories.first;
     final now = DateTime.now();
     await TransactionsRepository(testDatabase).createTransaction(
       accountId: testAccount.id,
@@ -2203,6 +2212,17 @@ Future<void> openCategoryDropdown(WidgetTester tester) async {
   await tester.pumpAndSettle();
   await tester.tap(dropdown);
   await tester.pumpAndSettle();
+}
+
+Future<void> revealCategoryInMenu(WidgetTester tester, String name) async {
+  await tester.scrollUntilVisible(
+    find.text(name),
+    80,
+    scrollable: find.descendant(
+      of: find.byKey(const ValueKey('category-dropdown-menu')),
+      matching: find.byType(ListView),
+    ),
+  );
 }
 
 Future<void> scrollFormToTop(WidgetTester tester) async {

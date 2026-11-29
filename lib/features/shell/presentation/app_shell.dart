@@ -432,7 +432,7 @@ class _HomeDashboardPageState extends ConsumerState<_HomeDashboardPage> {
                               color: Colors.white,
                               size: 22,
                             ),
-                            const SizedBox(height: AppSpacing.sm),
+                            const SizedBox(height: AppSpacing.xs),
                             Text(
                               account.name,
                               maxLines: 1,
