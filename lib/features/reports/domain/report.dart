@@ -109,6 +109,7 @@ class ReportData {
     required this.categoryCount,
     required this.accounts,
     required this.topTransactions,
+    required this.transactions,
   });
 
   /// Last day counted: the range end, or today when Scheduled is excluded.
@@ -137,6 +138,10 @@ class ReportData {
 
   /// Largest transactions of the selected type.
   final List<TransactionHistoryItem> topTransactions;
+
+  /// Transactions in the selected range and account, after applying the
+  /// active scheduled-transaction rule.
+  final List<TransactionHistoryItem> transactions;
 
   int get net => income - expense;
   bool get isEmpty => count == 0;
@@ -237,6 +242,7 @@ class ReportData {
                 a.transaction.amountPaise,
               ),
             ),
+      transactions: current,
     );
   }
 

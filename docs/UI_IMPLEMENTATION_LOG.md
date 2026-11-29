@@ -589,3 +589,12 @@ Validation status:
 - Follow-up clarification: the Simple Spending by category table now follows the attached Month / All time table design on Month, Year, and All time. It has Spending / Income selection, transaction counts, amounts, shares, every category, and category drill-down. All values come from `ReportData` and it respects Hide amounts.
 - Added period range tests and widget coverage for the category table across all three periods. CI validation is pending; no local Flutter SDK is available in this environment.
 - Follow-up content deferred by scope: calendar, week/month/year tables, and tap-a-day sheet.
+
+## Reports Simple view mockup follow-up (2026-11-29)
+- Branch: `feature/20261129/reports-simple-fixes`, based on latest `development/20261128`.
+- Added the Month view's Sunday-first day calendar and week-by-week income, expense, and balance table from the approved mockup. Future dates are shown as upcoming, excluded from totals, and disabled for drilldown.
+- Month and Year labels open upward-sliding month/year pickers. Options are constrained to the period from the first historical transaction through today.
+- Tapping a day, week, or category opens a report-owned transaction sheet filtered to the active period and account; category drilldowns also use the selected income/expense type. Transactions are largest-first, with totals and no History filters; transaction taps open Transaction Details.
+- Category columns use explicit `Expense %` / `Income %` headings and fixed right-aligned numeric widths to preserve alignment for short values.
+- Version: `1.2.2+5`; About App label: `1.2.2 (build 5)`. No dependency, database schema, or migration change.
+- Validation: Flutter 3.47.9 / Dart 3.13.7 `flutter analyze --no-pub` passed with no issues; complete `flutter test --no-pub --reporter compact --timeout 2m` passed (245 tests). Dart formatting and `git diff --check` passed.
