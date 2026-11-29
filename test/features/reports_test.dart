@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_accounts_manager/core/database/app_database.dart';
 import 'package:my_accounts_manager/core/time/day_range.dart';
 import 'package:my_accounts_manager/features/reports/domain/report.dart';
+import 'package:my_accounts_manager/features/reports/domain/simple_report_period.dart';
 import 'package:my_accounts_manager/features/reports/presentation/reports_page.dart';
 import 'package:my_accounts_manager/features/transactions/data/transactions_repository.dart';
 
@@ -86,6 +87,67 @@ void main() {
     });
   });
 
+  group('SimpleReportPeriodRange', () {
+    test(
+      'builds calendar months, years, all-time ranges and previous month',
+      () {
+        expect(
+          SimpleReportPeriodRange.month(_d(2027, 1, 15)),
+          DayRange(_d(2027, 1, 1), _d(2027, 1, 31)),
+        );
+        expect(
+          SimpleReportPeriodRange.year(_d(2027, 1, 15)),
+          DayRange(_d(2027, 1, 1), _d(2027, 12, 31)),
+        );
+        expect(
+          SimpleReportPeriodRange.allTime(_d(2024, 7, 19), _d(2026, 11, 11)),
+          DayRange(_d(2024, 7, 1), _d(2026, 11, 30)),
+        );
+        expect(
+          SimpleReportPeriodRange.month(
+            SimpleReportPeriodRange.shiftMonth(_d(2027, 1, 1), -1),
+          ),
+          DayRange(_d(2026, 12, 1), _d(2026, 12, 31)),
+        );
+      },
+    );
+
+    test('limits forward navigation to the current calendar period', () {
+      expect(
+        SimpleReportPeriodRange.canAdvance(
+          SimpleReportPeriod.month,
+          _d(2026, 10, 1),
+          _d(2026, 11, 11),
+        ),
+        isTrue,
+      );
+      expect(
+        SimpleReportPeriodRange.canAdvance(
+          SimpleReportPeriod.month,
+          _d(2026, 11, 1),
+          _d(2026, 11, 11),
+        ),
+        isFalse,
+      );
+      expect(
+        SimpleReportPeriodRange.canAdvance(
+          SimpleReportPeriod.year,
+          _d(2025, 1, 1),
+          _d(2026, 11, 11),
+        ),
+        isTrue,
+      );
+      expect(
+        SimpleReportPeriodRange.canAdvance(
+          SimpleReportPeriod.year,
+          _d(2026, 1, 1),
+          _d(2026, 11, 11),
+        ),
+        isFalse,
+      );
+    });
+  });
+
   group('ReportData', () {
     final thisMonth = DayRange.preset(RangePreset.thisMonth, today);
 
@@ -149,6 +211,27 @@ void main() {
         today,
       );
       expect(all.accounts.map((a) => a.name), ['Bank', 'Wallet']);
+    });
+
+    test('Simple category table retains every category', () {
+      final items = [
+        for (var index = 0; index < 10; index++)
+          _item(
+            _d(2026, 11, 2),
+            (index + 1) * 100,
+            category: 'Category $index',
+          ),
+      ];
+      final data = ReportData.build(
+        items,
+        ReportFilter(range: thisMonth),
+        today,
+        includeFullCategoryTable: true,
+      );
+
+      expect(data.categoryCount, 10);
+      expect(data.categoryTable, hasLength(10));
+      expect(data.categories, hasLength(8));
     });
 
     test('buckets by week and month for longer ranges', () {
