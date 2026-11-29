@@ -451,7 +451,7 @@ void main() {
     expect(find.text('A clear view of your money this month.'), findsOneWidget);
     expect(find.text('TOTAL ACCOUNT BALANCE'), findsOneWidget);
     expect(
-      find.text('Across active Accounts  ·  MyKhata excluded'),
+      find.text('Across active Accounts · MyKhata excluded'),
       findsOneWidget,
     );
     expect(find.text('This month'), findsOneWidget);
@@ -1664,7 +1664,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 200));
       await openCategoryDropdown(tester);
-      await revealCategoryInMenu(tester, 'Salary');
+      await searchCategoryInMenu(tester, 'Salary');
       await tester.tap(find.text('Salary').last);
       await tester.pumpAndSettle();
       await scrollFormToTop(tester);
@@ -1730,6 +1730,11 @@ void main() {
       await tester.tap(find.byTooltip('Add transaction'));
       await pumpUntilFound(tester, find.text('How much did you spend?'));
       await openCategoryDropdown(tester);
+      expect(find.text('Education'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Education')).dy,
+        lessThan(tester.getTopLeft(find.text('Food & Dining').last).dy),
+      );
       expect(find.text('Food & Dining'), findsWidgets);
       expect(find.text('Salary'), findsNothing);
       await tester.tap(find.text('Food & Dining').last);
@@ -1741,7 +1746,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 200));
       await openCategoryDropdown(tester);
-      await revealCategoryInMenu(tester, 'Salary');
+      await searchCategoryInMenu(tester, 'Salary');
 
       expect(find.text('Food & Dining'), findsNothing);
       expect(find.text('Salary'), findsWidgets);
@@ -2212,15 +2217,12 @@ Future<void> openCategoryDropdown(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> revealCategoryInMenu(WidgetTester tester, String name) async {
-  await tester.scrollUntilVisible(
-    find.text(name),
-    80,
-    scrollable: find.descendant(
-      of: find.byKey(const ValueKey('category-dropdown-menu')),
-      matching: find.byType(Scrollable),
-    ).first,
+Future<void> searchCategoryInMenu(WidgetTester tester, String name) async {
+  await tester.enterText(
+    find.byKey(const ValueKey('category-dropdown-search')),
+    name,
   );
+  await tester.pump();
 }
 
 Future<void> scrollFormToTop(WidgetTester tester) async {
