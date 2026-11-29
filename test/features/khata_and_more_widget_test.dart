@@ -324,7 +324,7 @@ void main() {
   ) async {
     await pumpScreen(tester, const AboutAppPage());
 
-    expect(find.text('Version 1.2.0 (build 3)'), findsOneWidget);
+    expect(find.text('Version 1.2.2 (build 5)'), findsOneWidget);
   });
 
   testWidgets('Categories switches between expense and income lists', (
