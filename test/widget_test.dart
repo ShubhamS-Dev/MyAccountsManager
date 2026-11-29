@@ -2219,7 +2219,7 @@ Future<void> revealCategoryInMenu(WidgetTester tester, String name) async {
     scrollable: find.descendant(
       of: find.byKey(const ValueKey('category-dropdown-menu')),
       matching: find.byType(Scrollable),
-    ),
+    ).first,
   );
 }
 
