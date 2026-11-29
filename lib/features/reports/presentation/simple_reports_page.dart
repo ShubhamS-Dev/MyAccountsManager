@@ -352,8 +352,8 @@ class _SimpleReportsPageState extends ConsumerState<SimpleReportsPage> {
               income: _categoryIncome,
               onOpen: (category) {
                 final query = {
-                    'from':
-                        '${categoryData.through >= range.from ? range.from : range.through}',
+                  'from':
+                      '${categoryData.through >= range.from ? range.from : range.through}',
                   'through': '${categoryData.through}',
                   'type': _categoryIncome ? 'income' : 'expense',
                   if (_accountId != null) 'account': _accountId!,
