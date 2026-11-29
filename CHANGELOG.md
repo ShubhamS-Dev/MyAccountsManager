@@ -12,6 +12,12 @@
 - History swipe-to-delete remains disabled. Transaction Details remains the deletion entry point with the existing soft-delete and Undo flow.
 - Added History widget regression coverage for seeded category icon mapping, day grouping/net signs, row visibility, Top pill, zero-income progress and active-search empty states.
 - No global typography token changes, new packages, Drift schema changes, or changes to Home, Accounts, Add Transaction or MyKhata.
+### Home refinements and scheduled transactions (2026-11-29)
+- Simplified the total Account balance card and show negative balances with the theme's negative text color while amounts are visible.
+- Reduced the height and internal spacing of the Home Account cards.
+- Open the Upcoming scheduled card to a dedicated scheduled-only list grouped by date.
+- Bumped the app version from the latest development version `1.2.0+3` to `1.2.1+4`.
+
 ### Reports Simple view foundation (2026-11-29)
 - Added the saved `reports.view_mode` preference, defaulting to the existing Detailed view, plus entry and return actions.
 - Added the Simple view's account selection, Month / Year / All time navigation, export shortcut, and shared ReportData summary with amount hiding.

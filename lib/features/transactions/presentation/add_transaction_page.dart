@@ -484,14 +484,20 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
                       child: const Text('Could not load categories. Retry'),
                     ),
                     data: (categoryRows) {
+                      final sortedCategories = [...categoryRows]
+                        ..sort(
+                          (a, b) => a.name.toLowerCase().compareTo(
+                            b.name.toLowerCase(),
+                          ),
+                        );
                       if (_categoryId != null &&
-                          !categoryRows.any(
+                          !sortedCategories.any(
                             (category) => category.id == _categoryId,
                           )) {
                         _categoryId = null;
                       }
                       return TransactionCategorySelector(
-                        categories: categoryRows,
+                        categories: sortedCategories,
                         selectedId: _categoryId,
                         suggestedId: _suggestedCategoryId,
                         kind: _kind,
