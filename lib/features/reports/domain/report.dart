@@ -207,8 +207,8 @@ class ReportData {
     final bucket = counted.days <= 31
         ? TrendBucket.day
         : counted.days <= 120
-            ? TrendBucket.week
-            : TrendBucket.month;
+        ? TrendBucket.week
+        : TrendBucket.month;
 
     return ReportData(
       through: counted.through,
@@ -222,13 +222,7 @@ class ReportData {
       trend: empty ? const [] : _trend(current, counted, bucket),
       categories: _categories(items, current, previous, filter.type),
       categoryTable: includeFullCategoryTable
-          ? _categories(
-              items,
-              current,
-              previous,
-              filter.type,
-              foldOther: false,
-            )
+          ? _categories(items, current, previous, filter.type, foldOther: false)
           : const <CategorySlice>[],
       categoryCount: current
           .where((i) => i.transaction.type == filter.type)

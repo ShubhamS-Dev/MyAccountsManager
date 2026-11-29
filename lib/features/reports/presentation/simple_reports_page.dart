@@ -124,9 +124,7 @@ class _SimpleReportsPageState extends ConsumerState<SimpleReportsPage> {
             .firstOrNull;
         final previousMonthCaption = _period == SimpleReportPeriod.month
             ? ' Last month\'s expenses were '
-                  '${hidden ? hiddenAmountMask : MoneyFormatter.formatPaise(
-                      previousMonth.expense,
-                    )}.'
+                  '${hidden ? hiddenAmountMask : MoneyFormatter.formatPaise(previousMonth.expense)}.'
             : '';
 
         return ListView(
@@ -341,9 +339,8 @@ class _SimpleReportsPageState extends ConsumerState<SimpleReportsPage> {
                       SegmentOption(value: 'income', label: 'Income'),
                     ],
                     selected: _categoryIncome ? 'income' : 'expense',
-                    onChanged: (type) => setState(
-                      () => _categoryIncome = type == 'income',
-                    ),
+                    onChanged: (type) =>
+                        setState(() => _categoryIncome = type == 'income'),
                   ),
                 ),
               ],
@@ -355,7 +352,8 @@ class _SimpleReportsPageState extends ConsumerState<SimpleReportsPage> {
               income: _categoryIncome,
               onOpen: (category) {
                 final query = {
-                  'from': '${categoryData.through >= range.from ? range.from : range.through}',
+                    'from':
+                        '${categoryData.through >= range.from ? range.from : range.through}',
                   'through': '${categoryData.through}',
                   'type': _categoryIncome ? 'income' : 'expense',
                   if (_accountId != null) 'account': _accountId!,
@@ -536,7 +534,9 @@ class _SimpleCategoryTable extends StatelessWidget {
                             ),
                           ),
                           Padding(
-                            padding: const EdgeInsets.only(right: AppSpacing.xs),
+                            padding: const EdgeInsets.only(
+                              right: AppSpacing.xs,
+                            ),
                             child: AmountText(
                               hidden
                                   ? hiddenAmountMask
@@ -578,7 +578,10 @@ class _SimpleCategoryTable extends StatelessWidget {
             child: Row(
               children: [
                 const Expanded(
-                  child: Text('All categories', style: AppTypography.fieldValue),
+                  child: Text(
+                    'All categories',
+                    style: AppTypography.fieldValue,
+                  ),
                 ),
                 SizedBox(
                   width: 34,
