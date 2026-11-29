@@ -207,8 +207,8 @@ class ReportData {
     final bucket = counted.days <= 31
         ? TrendBucket.day
         : counted.days <= 120
-        ? TrendBucket.week
-        : TrendBucket.month;
+            ? TrendBucket.week
+            : TrendBucket.month;
 
     return ReportData(
       through: counted.through,

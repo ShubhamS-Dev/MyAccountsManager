@@ -615,9 +615,9 @@ class _SimpleCategoryTable extends StatelessWidget {
                     softWrap: false,
                   ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.xs,

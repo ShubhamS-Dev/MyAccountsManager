@@ -15,6 +15,7 @@ import 'package:my_accounts_manager/app/privacy_state.dart';
 import 'package:my_accounts_manager/core/database/app_database.dart';
 import 'package:my_accounts_manager/core/database/database_provider.dart';
 import 'package:my_accounts_manager/core/formatting/date_timestamp.dart';
+import 'package:my_accounts_manager/core/time/today_provider.dart';
 import 'package:my_accounts_manager/features/accounts/accounts_providers.dart';
 import 'package:my_accounts_manager/features/accounts/data/accounts_repository.dart';
 import 'package:my_accounts_manager/features/accounts/presentation/archived_accounts_page.dart';
@@ -29,13 +30,12 @@ import 'package:my_accounts_manager/features/notifications/notifications_provide
 import 'package:my_accounts_manager/features/reports/presentation/reports_page.dart';
 import 'package:my_accounts_manager/features/reports/presentation/simple_reports_page.dart';
 import 'package:my_accounts_manager/features/reports/reports_view_mode.dart';
+import 'package:my_accounts_manager/features/settings/data/settings_repository.dart';
 import 'package:my_accounts_manager/features/settings/settings_providers.dart';
 import 'package:my_accounts_manager/features/transactions/data/transactions_repository.dart';
 import 'package:my_accounts_manager/features/transactions/presentation/add_transaction_page.dart';
 import 'package:my_accounts_manager/features/transactions/presentation/transaction_list_tile.dart';
 import 'package:my_accounts_manager/features/transactions/transactions_providers.dart';
-import 'package:my_accounts_manager/core/time/today_provider.dart';
-import 'package:my_accounts_manager/features/settings/data/settings_repository.dart';
 
 late AppDatabase testDatabase;
 late AccountRow testAccount;
