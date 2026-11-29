@@ -28,17 +28,43 @@ import 'package:my_accounts_manager/features/my_khata/khata_providers.dart';
 import 'package:my_accounts_manager/features/notifications/data/notification_preferences.dart';
 import 'package:my_accounts_manager/features/notifications/notifications_providers.dart';
 import 'package:my_accounts_manager/features/reports/presentation/reports_page.dart';
+import 'package:my_accounts_manager/features/reports/presentation/simple_report_transactions_sheet.dart';
 import 'package:my_accounts_manager/features/reports/presentation/simple_reports_page.dart';
 import 'package:my_accounts_manager/features/reports/reports_view_mode.dart';
 import 'package:my_accounts_manager/features/settings/data/settings_repository.dart';
 import 'package:my_accounts_manager/features/settings/settings_providers.dart';
 import 'package:my_accounts_manager/features/transactions/data/transactions_repository.dart';
 import 'package:my_accounts_manager/features/transactions/presentation/add_transaction_page.dart';
+import 'package:my_accounts_manager/features/transactions/presentation/history_page.dart';
 import 'package:my_accounts_manager/features/transactions/presentation/transaction_list_tile.dart';
 import 'package:my_accounts_manager/features/transactions/transactions_providers.dart';
 
 late AppDatabase testDatabase;
 late AccountRow testAccount;
+
+TransactionHistoryItem _reportHistoryItem({
+  required String id,
+  required int date,
+  required String accountId,
+  required String category,
+  required int amountPaise,
+  String type = 'expense',
+  String? note,
+}) => TransactionHistoryItem(
+  transaction: TransactionRow(
+    id: id,
+    accountId: accountId,
+    categoryId: 'category-$category',
+    type: type,
+    amountPaise: amountPaise,
+    transactionDate: date,
+    createdAt: date,
+    updatedAt: date,
+    note: note,
+  ),
+  accountName: 'Widget test Account',
+  categoryName: category,
+);
 
 void main() {
   setUp(() async {
@@ -1995,20 +2021,29 @@ void main() {
       of: simpleReports,
       matching: find.text('Spending by category'),
     );
+    final reportsScrollable = find
+        .descendant(
+          of: find.byType(ReportsPage),
+          matching: find.byType(Scrollable),
+        )
+        .first;
     await tester.ensureVisible(find.text('Month'));
     expect(find.text('Month'), findsOneWidget);
     expect(find.text('Year'), findsOneWidget);
     expect(find.text('All time'), findsOneWidget);
     await tester.ensureVisible(find.text('Expenses this month'));
     expect(find.text('Expenses this month'), findsOneWidget);
-    await tester.ensureVisible(categoryHeader);
+    expect(find.text('₹123.45'), findsWidgets);
+    expect(find.text('₹500'), findsWidgets);
+    expect(find.text('+₹376.55'), findsWidgets);
+    await tester.scrollUntilVisible(
+      categoryHeader,
+      240,
+      scrollable: reportsScrollable,
+    );
     expect(categoryHeader, findsOneWidget);
     expect(find.text('Txns'), findsOneWidget);
-    expect(find.text('Share'), findsOneWidget);
-    await tester.ensureVisible(find.text('Expenses this month'));
-    expect(find.text('₹123.45'), findsWidgets);
-    expect(find.text('₹500'), findsOneWidget);
-    expect(find.text('+₹376.55'), findsOneWidget);
+    expect(find.text('Expense %'), findsOneWidget);
     await tester.ensureVisible(find.text('Income').last);
     await tester.tap(find.text('Income').last);
     await tester.pump();
@@ -2016,35 +2051,47 @@ void main() {
       of: simpleReports,
       matching: find.text(incomeCategory.name),
     );
-    await tester.ensureVisible(incomeCategoryLabel);
+    await tester.scrollUntilVisible(
+      incomeCategoryLabel,
+      240,
+      scrollable: reportsScrollable,
+    );
     expect(incomeCategoryLabel, findsOneWidget);
     await tester.ensureVisible(find.text('Spending').last);
     await tester.tap(find.text('Spending').last);
     await tester.pump();
+    await tester.drag(reportsScrollable, const Offset(0, 900));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Year'));
     await tester.tap(find.text('Year'));
     await tester.pump();
     await tester.ensureVisible(find.textContaining('Expenses in '));
-    await tester.ensureVisible(categoryHeader);
+    await tester.scrollUntilVisible(
+      categoryHeader,
+      240,
+      scrollable: reportsScrollable,
+    );
     expect(categoryHeader, findsOneWidget);
     expect(find.text('Txns'), findsOneWidget);
+    await tester.drag(reportsScrollable, const Offset(0, 900));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('All time'));
     await tester.tap(find.text('All time'));
     await tester.pump();
     await tester.ensureVisible(find.text('Expenses, all time'));
-    await tester.ensureVisible(categoryHeader);
+    await tester.scrollUntilVisible(
+      categoryHeader,
+      240,
+      scrollable: reportsScrollable,
+    );
     expect(categoryHeader, findsOneWidget);
     expect(find.text('Txns'), findsOneWidget);
+    await tester.drag(reportsScrollable, const Offset(0, 900));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Month'));
     await tester.tap(find.text('Month'));
     await tester.pump();
     await tester.ensureVisible(find.text('Expenses this month'));
-    final reportsScrollable = find
-        .descendant(
-          of: find.byType(ReportsPage),
-          matching: find.byType(Scrollable),
-        )
-        .first;
     await tester.scrollUntilVisible(
       find.text('Switch to detailed view'),
       250,
@@ -2097,6 +2144,285 @@ void main() {
     await pumpUntilFound(tester, find.text('Switch to detailed view'));
     expect(find.text(hiddenAmountMask), findsWidgets);
     expect(find.text('₹123.45'), findsNothing);
+  }, timeout: const Timeout(Duration(seconds: 30)));
+
+  testWidgets('Simple Reports month and year labels open jump pickers', (
+    tester,
+  ) async {
+    final today = DateTime.utc(2026, 11, 28).millisecondsSinceEpoch;
+    final items = [
+      _reportHistoryItem(
+        id: 'november-expense',
+        date: DateTime.utc(2026, 11, 4).millisecondsSinceEpoch,
+        accountId: testAccount.id,
+        category: 'Food & Dining',
+        amountPaise: 2500,
+        note: 'November expense',
+      ),
+      _reportHistoryItem(
+        id: 'october-expense',
+        date: DateTime.utc(2026, 10, 4).millisecondsSinceEpoch,
+        accountId: testAccount.id,
+        category: 'Food & Dining',
+        amountPaise: 5000,
+        note: 'October expense',
+      ),
+      _reportHistoryItem(
+        id: '2025-expense',
+        date: DateTime.utc(2025, 10, 4).millisecondsSinceEpoch,
+        accountId: testAccount.id,
+        category: 'Food & Dining',
+        amountPaise: 7500,
+        note: '2025 expense',
+      ),
+    ];
+    await pumpApp(tester, historyItems: items, today: today);
+    await tester.tap(find.text('Reports').last);
+    await pumpUntilFound(tester, find.text('Try Simple view'));
+    await tester.tap(find.text('Try Simple view'));
+    await pumpUntilFound(
+      tester,
+      find.byKey(const ValueKey('simple-report-month-picker')),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('simple-report-month-picker')));
+    await pumpUntilFound(tester, find.text('Choose month'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.byKey(const ValueKey('simple-report-month-option-12')),
+          )
+          .onPressed,
+      isNull,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('simple-report-month-option-10')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('simple-report-month-picker')),
+        matching: find.text('October'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('₹50'), findsWidgets);
+
+    await tester.tap(
+      find.byKey(const ValueKey('simple-report-month-year-picker')),
+    );
+    await pumpUntilFound(tester, find.text('Choose year'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('simple-report-year-option-2025')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('simple-report-month-picker')),
+        matching: find.text('October'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('2025'), findsWidgets);
+
+    await tester.tap(find.text('Year'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('simple-report-year-picker')));
+    await pumpUntilFound(tester, find.text('Choose year'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('simple-report-year-option-2026')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Expenses in 2026'), findsOneWidget);
+  }, timeout: const Timeout(Duration(seconds: 30)));
+
+  testWidgets(
+    'Simple Reports calendar and category drilldowns stay within report filters',
+    (tester) async {
+      final today = DateTime.utc(2026, 11, 28).millisecondsSinceEpoch;
+      final selectedDay = DateTime.utc(2026, 11, 20).millisecondsSinceEpoch;
+      final items = [
+        _reportHistoryItem(
+          id: 'lunch',
+          date: selectedDay,
+          accountId: testAccount.id,
+          category: 'Food & Dining',
+          amountPaise: 18000,
+          note: 'Lunch',
+        ),
+        _reportHistoryItem(
+          id: 'dinner',
+          date: DateTime.utc(2026, 11, 16).millisecondsSinceEpoch,
+          accountId: testAccount.id,
+          category: 'Food & Dining',
+          amountPaise: 12000,
+          note: 'Dinner',
+        ),
+        _reportHistoryItem(
+          id: 'salary',
+          date: selectedDay,
+          accountId: testAccount.id,
+          category: 'Salary',
+          amountPaise: 50000,
+          type: 'income',
+          note: 'Salary',
+        ),
+        _reportHistoryItem(
+          id: 'old-meal',
+          date: DateTime.utc(2026, 10, 20).millisecondsSinceEpoch,
+          accountId: testAccount.id,
+          category: 'Food & Dining',
+          amountPaise: 40000,
+          note: 'Old meal',
+        ),
+        _reportHistoryItem(
+          id: 'future-meal',
+          date: DateTime.utc(2026, 11, 29).millisecondsSinceEpoch,
+          accountId: testAccount.id,
+          category: 'Food & Dining',
+          amountPaise: 99000,
+          note: 'Future meal',
+        ),
+      ];
+      await pumpApp(tester, historyItems: items, today: today);
+      await tester.tap(find.text('Reports').last);
+      await pumpUntilFound(tester, find.text('Try Simple view'));
+      await tester.tap(find.text('Try Simple view'));
+      await pumpUntilFound(tester, find.text('Month'));
+
+      final dayCalendar = find.byKey(
+        const ValueKey('simple-report-day-calendar'),
+      );
+      final reportsScrollable = find
+          .descendant(
+            of: find.byType(ReportsPage),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        dayCalendar,
+        240,
+        scrollable: reportsScrollable,
+      );
+      expect(find.text('Day by day'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Week by week'),
+        240,
+        scrollable: reportsScrollable,
+      );
+      expect(find.text('Week by week'), findsOneWidget);
+      final selectedDayFinder = find.byKey(
+        ValueKey('simple-report-day-$selectedDay'),
+      );
+      await tester.scrollUntilVisible(
+        selectedDayFinder,
+        240,
+        scrollable: reportsScrollable,
+      );
+      await tester.tap(selectedDayFinder);
+      await pumpUntilFound(tester, find.byType(SimpleReportTransactionsSheet));
+      await tester.pumpAndSettle();
+      expect(find.text('Fri 20 Nov'), findsOneWidget);
+      expect(find.text('Lunch'), findsOneWidget);
+      expect(find.text('Salary'), findsOneWidget);
+      expect(find.text('Dinner'), findsNothing);
+      expect(find.byType(HistoryScreen), findsNothing);
+      await tester.tap(find.byTooltip('Close transactions'));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final categoryRow = find.byKey(
+        const ValueKey('simple-category-row-Food & Dining'),
+      );
+      await tester.scrollUntilVisible(
+        categoryRow,
+        240,
+        scrollable: reportsScrollable,
+      );
+      await tester.tap(categoryRow);
+      await pumpUntilFound(tester, find.byType(SimpleReportTransactionsSheet));
+      await tester.pumpAndSettle();
+      expect(find.text('Food & Dining'), findsWidgets);
+      expect(find.text('Lunch'), findsOneWidget);
+      expect(find.text('Dinner'), findsOneWidget);
+      expect(find.text('Salary'), findsNothing);
+      expect(find.text('Old meal'), findsNothing);
+      expect(find.text('Future meal'), findsNothing);
+      expect(find.byType(HistoryScreen), findsNothing);
+    },
+    timeout: const Timeout(Duration(seconds: 30)),
+  );
+
+  testWidgets('Simple category table aligns short totals to numeric columns', (
+    tester,
+  ) async {
+    final today = DateTime.utc(2026, 11, 28).millisecondsSinceEpoch;
+    final items = [
+      _reportHistoryItem(
+        id: 'small-food',
+        date: DateTime.utc(2026, 11, 3).millisecondsSinceEpoch,
+        accountId: testAccount.id,
+        category: 'Food & Dining',
+        amountPaise: 100,
+        note: 'Small amount',
+      ),
+      _reportHistoryItem(
+        id: 'small-grocery',
+        date: DateTime.utc(2026, 11, 5).millisecondsSinceEpoch,
+        accountId: testAccount.id,
+        category: 'Groceries',
+        amountPaise: 200,
+        note: 'Another small amount',
+      ),
+    ];
+    await pumpApp(tester, historyItems: items, today: today);
+    await tester.tap(find.text('Reports').last);
+    await pumpUntilFound(tester, find.text('Try Simple view'));
+    await tester.tap(find.text('Try Simple view'));
+
+    final categoryRow = find.byKey(
+      const ValueKey('simple-category-row-Food & Dining'),
+    );
+    final reportsScrollable = find
+        .descendant(
+          of: find.byType(ReportsPage),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      categoryRow,
+      240,
+      scrollable: reportsScrollable,
+    );
+    expect(find.text('Expense %'), findsOneWidget);
+    final rowAmount = find.byKey(
+      const ValueKey('simple-category-amount-Food & Dining'),
+    );
+    final totalAmount = find.byKey(
+      const ValueKey('simple-category-total-amount'),
+    );
+    final rowRight = tester.getTopRight(rowAmount).dx;
+    final totalRight = tester.getTopRight(totalAmount).dx;
+    expect((rowRight - totalRight).abs(), lessThan(1));
+
+    final headerAmount = find.byKey(
+      const ValueKey('simple-category-header-amount'),
+    );
+    final headerPercent = find.byKey(
+      const ValueKey('simple-category-header-percent'),
+    );
+    final totalPercent = find.byKey(
+      const ValueKey('simple-category-total-percent'),
+    );
+    expect((tester.getTopRight(headerAmount).dx - rowRight).abs(), lessThan(1));
+    expect(
+      (tester.getTopRight(headerPercent).dx -
+              tester.getTopRight(totalPercent).dx)
+          .abs(),
+      lessThan(1),
+    );
   }, timeout: const Timeout(Duration(seconds: 30)));
 
   testWidgets('History filters by a date range and returns to months', (

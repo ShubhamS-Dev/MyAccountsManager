@@ -17,8 +17,11 @@ import '../../../core/time/today_provider.dart';
 import '../../accounts/accounts_providers.dart';
 import '../../transactions/transactions_providers.dart';
 import '../domain/report.dart';
+import '../domain/report_formatters.dart';
 import '../reports_view_mode.dart';
 import 'simple_reports_page.dart';
+
+export '../domain/report_formatters.dart' show compactRupees;
 
 /// Categorical slots, validated for colour-blind separation on the app's
 /// light and dark surfaces. Light slots 3-5 sit under 3:1 contrast, so the
@@ -48,19 +51,6 @@ Color _slotColor(BuildContext context, CategorySlice slice) {
   if (slot == null) return scheme.outline;
   final slots = scheme.brightness == Brightness.dark ? _darkSlots : _lightSlots;
   return slots[slot % slots.length];
-}
-
-/// Short Indian-style amounts for axes: ₹950, ₹1.2K, ₹3.4L, ₹1.1Cr.
-String compactRupees(int paise) {
-  final rupees = paise.abs() / 100;
-  final sign = paise < 0 ? '-' : '';
-  String trim(double value) => value >= 10
-      ? value.toStringAsFixed(0)
-      : value.toStringAsFixed(1).replaceAll('.0', '');
-  if (rupees >= 10000000) return '$sign₹${trim(rupees / 10000000)}Cr';
-  if (rupees >= 100000) return '$sign₹${trim(rupees / 100000)}L';
-  if (rupees >= 1000) return '$sign₹${trim(rupees / 1000)}K';
-  return '$sign₹${rupees.toStringAsFixed(0)}';
 }
 
 const _monthShort = [

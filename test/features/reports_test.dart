@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_accounts_manager/core/database/app_database.dart';
+import 'package:my_accounts_manager/core/formatting/date_timestamp.dart';
 import 'package:my_accounts_manager/core/time/day_range.dart';
 import 'package:my_accounts_manager/features/reports/domain/report.dart';
+import 'package:my_accounts_manager/features/reports/domain/simple_report_calendar.dart';
 import 'package:my_accounts_manager/features/reports/domain/simple_report_period.dart';
 import 'package:my_accounts_manager/features/reports/presentation/reports_page.dart';
 import 'package:my_accounts_manager/features/transactions/data/transactions_repository.dart';
@@ -145,6 +147,75 @@ void main() {
         ),
         isFalse,
       );
+    });
+  });
+
+  group('SimpleReportCalendar', () {
+    test('builds a Sunday-first calendar and aggregates the weekly rows', () {
+      final items = [
+        _item(_d(2026, 11, 1), 500),
+        _item(_d(2026, 11, 1), 10000, type: 'income', category: 'Salary'),
+        _item(_d(2026, 11, 7), 200),
+        _item(_d(2026, 11, 8), 900),
+        _item(_d(2026, 11, 28), 1500),
+        // Future, outside-month and other-account values are ignored.
+        _item(_d(2026, 11, 29), 5000),
+        _item(_d(2026, 10, 31), 8000),
+        _item(_d(2026, 11, 10), 7000, account: 'a2'),
+      ];
+      final calendar = SimpleReportCalendar.build(
+        anchor: _d(2026, 11, 1),
+        today: _d(2026, 11, 28),
+        transactions: items
+            .where((item) => item.transaction.accountId == 'a1')
+            .toList(),
+      );
+
+      expect(calendar.leadingBlankCells, 0);
+      expect(calendar.cells, hasLength(35));
+      expect(calendar.weeks.map((week) => week.label(11)), [
+        '1–7 Nov',
+        '8–14 Nov',
+        '15–21 Nov',
+        '22–28 Nov',
+        '29–30 Nov',
+      ]);
+      expect(calendar.cells.first!.transactions, hasLength(2));
+      expect(calendar.cells.first!.expense, 500);
+      expect(calendar.cells.first!.income, 10000);
+      expect(calendar.cells[27]!.isToday, isTrue);
+      expect(calendar.cells[28]!.isFuture, isTrue);
+      expect(calendar.cells[28]!.transactions, isEmpty);
+      expect(calendar.weeks[3].isCurrent, isTrue);
+      expect(calendar.weeks[4].isFuture, isTrue);
+      expect(calendar.weeks.fold(0, (sum, week) => sum + week.expense), 3100);
+      expect(calendar.weeks.fold(0, (sum, week) => sum + week.income), 10000);
+    });
+
+    test('pads months that start mid-week and keeps leap day', () {
+      final february = SimpleReportCalendar.build(
+        anchor: _d(2024, 2, 1),
+        today: _d(2024, 2, 29),
+        transactions: const [],
+      );
+      expect(february.leadingBlankCells, 4);
+      expect(february.cells, hasLength(35));
+      expect(february.cells.whereType<SimpleReportCalendarDay>().length, 29);
+      expect(
+        DateOnly.fromUtcEpochMilliseconds(
+          february.cells.whereType<SimpleReportCalendarDay>().last.date,
+        ).day,
+        29,
+      );
+
+      final december = SimpleReportCalendar.build(
+        anchor: _d(2026, 12, 1),
+        today: _d(2026, 11, 28),
+        transactions: const [],
+      );
+      expect(december.leadingBlankCells, 2);
+      expect(december.cells, hasLength(35));
+      expect(december.weeks.every((week) => week.isFuture), isTrue);
     });
   });
 

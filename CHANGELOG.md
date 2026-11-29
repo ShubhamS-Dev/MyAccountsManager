@@ -24,6 +24,14 @@
 - Added period range helper coverage and documented the Reports views and deferred follow-up work. No schema or package change.
 - The Spending by category table is available in all three Simple periods: Month, Year, and All time.
 
+### Reports Simple view refinements (2026-11-29)
+- Matched the approved mockup's Month view with a day-by-day calendar and a week-by-week income, expense, and balance table. Calendar and week totals respect hidden amounts; future dates are marked and excluded.
+- Made the displayed Month and Year tappable, with upward-opening month/year pickers bounded by available transaction history and today.
+- Day, week, and category taps now show matching report-filtered transactions in a report-owned sheet. The sheet has no History filters, sorts transactions largest first, shows totals, and opens Transaction Details when a transaction is tapped.
+- Replaced ambiguous share headings with `Expense %` and `Income %`, and aligned all category numeric columns to fixed right-aligned widths.
+- Added unit and widget regression tests for calendar aggregation, month/year navigation, filtered drilldowns, and category-column alignment; updated existing Reports widget expectations.
+- Bumped the app version from `1.2.1+4` to `1.2.2+5`; About App now displays `1.2.2 (build 5)`.
+
 ### Category icons on all transaction rows (2026-11-13)
 - Added the `Rental Income` resolver alias for seeded categories whose icon key is null.
 - Added shared `CategoryIconBadge` and applied it to History, Home Recent, Activity Center scheduled transactions, Reports Largest expenses/income, and the Transaction Details header. Details shows no fallback icon while categories load and keeps theme-aware income/expense colours.
