@@ -1252,7 +1252,7 @@ class _CategoryMenuState extends State<_CategoryMenu> {
                     ),
                   ],
                   if (query.isEmpty)
-                    const _MenuSection(label: 'Recently used first'),
+                    const _MenuSection(label: 'Categories A–Z'),
                   for (final category in matches)
                     _CategoryMenuItem(
                       category: category,

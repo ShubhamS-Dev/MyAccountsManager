@@ -209,107 +209,68 @@ class _HomeDashboardPageState extends ConsumerState<_HomeDashboardPage> {
           ],
         ),
         const SizedBox(height: AppSpacing.lg),
-        GradientCard(
-          colors: AppColors.heroGradient,
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Stack(
+        AppCard(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Positioned(
-                right: -28,
-                top: -36,
-                child: _GlowOrb(size: 150),
+              Text(
+                'TOTAL ACCOUNT BALANCE',
+                style: AppTypography.metadata.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  letterSpacing: 1.1,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-              const Positioned(
-                right: 48,
-                bottom: -66,
-                child: _GlowOrb(size: 112),
+              const SizedBox(height: AppSpacing.sm),
+              totalBalance.when(
+                loading: () => SizedBox(
+                  height: AppSpacing.xxl,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: scheme.primary,
+                      ),
+                    ),
+                  ),
+                ),
+                error: (error, stack) => Text(
+                  'Balance unavailable',
+                  style: AppTypography.transactionAmount.copyWith(
+                    color: scheme.error,
+                  ),
+                ),
+                data: (value) => AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 250),
+                  child: Text(
+                    hideAmounts
+                        ? hiddenAmountMask
+                        : MoneyFormatter.formatPaise(value),
+                    semanticsLabel: hideAmounts ? 'amount hidden' : null,
+                    key: ValueKey('$hideAmounts-$value'),
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.balance.copyWith(
+                      color: hideAmounts
+                          ? scheme.onSurface
+                          : value < 0
+                          ? scheme.negativeText
+                          : scheme.onSurface,
+                    ),
+                  ),
+                ),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'TOTAL ACCOUNT BALANCE',
-                          style: AppTypography.metadata.copyWith(
-                            color: Colors.white.withValues(alpha: .78),
-                            letterSpacing: 1.1,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      Icon(
-                        Icons.auto_awesome_rounded,
-                        color: Colors.white.withValues(alpha: .8),
-                        size: 18,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  totalBalance.when(
-                    loading: () => const SizedBox(
-                      height: 42,
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                    error: (error, stack) => Text(
-                      'Balance unavailable',
-                      style: AppTypography.transactionAmount.copyWith(
-                        color: Colors.white,
-                      ),
-                    ),
-                    data: (value) => AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 250),
-                      child: Text(
-                        hideAmounts
-                            ? hiddenAmountMask
-                            : MoneyFormatter.formatPaise(value),
-                        semanticsLabel: hideAmounts ? 'amount hidden' : null,
-                        key: ValueKey('$hideAmounts-$value'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.balance.copyWith(
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'Across active Accounts  ·  MyKhata excluded',
-                    style: AppTypography.supporting.copyWith(
-                      color: Colors.white.withValues(alpha: .78),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 11,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: .16),
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                    ),
-                    child: Text(
-                      'This month overview',
-                      style: AppTypography.metadata.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Across active Accounts · MyKhata excluded',
+                style: AppTypography.supporting.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -441,7 +402,7 @@ class _HomeDashboardPageState extends ConsumerState<_HomeDashboardPage> {
               ...items.where((a) => !a.isPinned),
             ];
             return SizedBox(
-              height: 148,
+              height: AppSpacing.xxl * 2 + AppSpacing.md,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: ordered.length,
@@ -457,7 +418,10 @@ class _HomeDashboardPageState extends ConsumerState<_HomeDashboardPage> {
                     child: MergeSemantics(
                       child: GradientCard(
                         colors: gradient,
-                        padding: const EdgeInsets.all(AppSpacing.md),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.sm,
+                        ),
                         radius: AppRadius.card,
                         onTap: () => context.push('/accounts/${account.id}'),
                         child: Column(
@@ -468,7 +432,7 @@ class _HomeDashboardPageState extends ConsumerState<_HomeDashboardPage> {
                               color: Colors.white,
                               size: 22,
                             ),
-                            const Spacer(),
+                            const SizedBox(height: AppSpacing.xs),
                             Text(
                               account.name,
                               maxLines: 1,
@@ -677,7 +641,7 @@ class _HomeDashboardPageState extends ConsumerState<_HomeDashboardPage> {
                   AppCard(
                     padding: EdgeInsets.zero,
                     child: ListTile(
-                      onTap: () => context.push('/history'),
+                      onTap: () => context.push('/transactions/scheduled'),
                       leading: Icon(
                         Icons.schedule_rounded,
                         color: scheme.secondary,
@@ -777,25 +741,6 @@ class _BudgetSummary extends ConsumerWidget {
       ),
     );
   }
-}
-
-class _GlowOrb extends StatelessWidget {
-  const _GlowOrb({required this.size});
-  final double size;
-  @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      gradient: RadialGradient(
-        colors: [
-          Colors.white.withValues(alpha: .22),
-          Colors.white.withValues(alpha: 0),
-        ],
-      ),
-    ),
-  );
 }
 
 class _MonthMetric extends StatelessWidget {

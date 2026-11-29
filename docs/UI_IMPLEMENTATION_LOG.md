@@ -583,3 +583,9 @@ Validation status:
 - PR validation run #470 passed Format, Analyze, and Tests for the History fixes.
 - Version-sync commit `1e8a121` passed Format, Analyze, and Tests in push workflow [#473](https://github.com/ShubhamS-Dev/MyAccountsManager/actions/runs/46156233962). The About App version-display test passed as part of the suite.
 - M12 remains In Progress; APK review is still outstanding.
+## Reports Simple view foundation (2026-11-29)
+- Added the persisted `reports.view_mode` setting with Detailed as the fallback and left the existing Detailed content in place with only the requested entry action.
+- Added Simple period and summary UI. Month, year and all-time ranges feed the existing `ReportData.build` / `ReportFilter` path; the previous-month caption uses a complete calendar-month range.
+- Follow-up clarification: the Simple Spending by category table now follows the attached Month / All time table design on Month, Year, and All time. It has Spending / Income selection, transaction counts, amounts, shares, every category, and category drill-down. All values come from `ReportData` and it respects Hide amounts.
+- Added period range tests and widget coverage for the category table across all three periods. CI validation is pending; no local Flutter SDK is available in this environment.
+- Follow-up content deferred by scope: calendar, week/month/year tables, and tap-a-day sheet.

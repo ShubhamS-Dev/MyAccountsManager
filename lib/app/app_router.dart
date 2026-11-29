@@ -23,6 +23,7 @@ import '../features/shell/presentation/app_shell.dart';
 import '../features/transactions/presentation/add_transaction_page.dart';
 import '../features/transactions/presentation/edit_transaction_page.dart';
 import '../features/transactions/presentation/history_page.dart';
+import '../features/transactions/presentation/scheduled_transactions_page.dart';
 import '../features/transactions/presentation/transaction_details_page.dart';
 import '../features/transactions/presentation/transaction_trash_page.dart';
 
@@ -74,6 +75,10 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/transactions/trash',
       builder: (context, state) => const TransactionTrashPage(),
+    ),
+    GoRoute(
+      path: '/transactions/scheduled',
+      builder: (context, state) => const ScheduledTransactionsPage(),
     ),
     GoRoute(
       path: '/transaction/new',

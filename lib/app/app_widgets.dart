@@ -157,18 +157,21 @@ class AmountText extends StatelessWidget {
     this.color,
     this.style,
     this.maxLines = 1,
+    this.softWrap = true,
   });
 
   final String value;
   final Color? color;
   final TextStyle? style;
   final int maxLines;
+  final bool softWrap;
 
   @override
   Widget build(BuildContext context) => Text(
     value,
     semanticsLabel: maskedAmountSemantics(value),
     maxLines: maxLines,
+    softWrap: softWrap,
     overflow: TextOverflow.ellipsis,
     style: (style ?? AppTypography.transactionAmount).copyWith(
       color: color ?? style?.color ?? Theme.of(context).colorScheme.onSurface,

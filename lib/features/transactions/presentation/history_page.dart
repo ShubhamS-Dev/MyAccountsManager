@@ -130,6 +130,18 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
       _type != null ||
       _search.text.trim().isNotEmpty;
 
+  void _clearFilters(int today) {
+    final date = DateOnly.fromUtcEpochMilliseconds(today);
+    setState(() {
+      _month = DateTime(date.year, date.month);
+      _range = null;
+      _accountId = null;
+      _category = null;
+      _type = null;
+      _search.clear();
+    });
+  }
+
   Future<void> _openFilters({
     required List<AccountRow> accounts,
     required List<String> categories,
@@ -402,8 +414,10 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
   }
 
   String _dayLabel(int day, int today) {
-    if (day == today) return 'Today';
-    if (day == today - Duration.millisecondsPerDay) return 'Yesterday';
+    if (day == today) return '${DateOnly.format(day)} (Today)';
+    if (day == today - Duration.millisecondsPerDay) {
+      return '${DateOnly.format(day)} (Yesterday)';
+    }
     return DateOnly.format(day);
   }
 
@@ -632,21 +646,23 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                         const SizedBox(height: AppSpacing.sm),
                         Row(
                           children: [
-                            OutlinedButton.icon(
-                              key: const ValueKey('history-open-filters'),
-                              onPressed: accountsAsync.when(
-                                data: (rows) =>
-                                    () => _openFilters(
-                                      accounts: rows,
-                                      categories: categories,
-                                    ),
-                                loading: () => null,
-                                error: (error, stack) => null,
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                key: const ValueKey('history-open-filters'),
+                                onPressed: accountsAsync.when(
+                                  data: (rows) =>
+                                      () => _openFilters(
+                                        accounts: rows,
+                                        categories: categories,
+                                      ),
+                                  loading: () => null,
+                                  error: (error, stack) => null,
+                                ),
+                                icon: const Icon(Icons.tune_rounded, size: 17),
+                                label: const Text('Filter'),
                               ),
-                              icon: const Icon(Icons.tune_rounded, size: 17),
-                              label: const Text('Filter'),
                             ),
-                            const Spacer(),
+                            const SizedBox(width: AppSpacing.sm),
                             IconButton.filledTonal(
                               tooltip: 'Open Trash',
                               onPressed: () =>
@@ -720,13 +736,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                             message: 'Try clearing your filters or search.',
                             icon: Icons.filter_alt_off_rounded,
                             actionLabel: 'Clear filters',
-                            onAction: () => setState(() {
-                              _range = null;
-                              _accountId = null;
-                              _category = null;
-                              _type = null;
-                              _search.clear();
-                            }),
+                            onAction: () => _clearFilters(today),
                           ),
                   ),
                 if (filtered.isNotEmpty)
@@ -756,42 +766,45 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
             ),
             if (_showTop)
               Positioned(
-                left: AppSpacing.md,
+                left: 0,
+                right: 0,
                 bottom: AppSpacing.md,
-                child: Material(
-                  color: scheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                  elevation: 3,
-                  child: InkWell(
-                    key: const ValueKey('history-top-pill'),
+                child: Center(
+                  child: Material(
+                    color: scheme.primaryContainer,
                     borderRadius: BorderRadius.circular(AppRadius.pill),
-                    onTap: () => _scrollController.animateTo(
-                      0,
-                      duration: const Duration(milliseconds: 400),
-                      curve: Curves.easeOutCubic,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                        vertical: AppSpacing.sm,
+                    elevation: 3,
+                    child: InkWell(
+                      key: const ValueKey('history-top-pill'),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      onTap: () => _scrollController.animateTo(
+                        0,
+                        duration: const Duration(milliseconds: 400),
+                        curve: Curves.easeOutCubic,
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.arrow_upward_rounded,
-                            size: 16,
-                            color: scheme.onPrimaryContainer,
-                          ),
-                          const SizedBox(width: AppSpacing.xs),
-                          Text(
-                            'Top',
-                            style: AppTypography.metadata.copyWith(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.sm,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.arrow_upward_rounded,
+                              size: 16,
                               color: scheme.onPrimaryContainer,
-                              fontWeight: FontWeight.w700,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: AppSpacing.xs),
+                            Text(
+                              'Top',
+                              style: AppTypography.metadata.copyWith(
+                                color: scheme.onPrimaryContainer,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
