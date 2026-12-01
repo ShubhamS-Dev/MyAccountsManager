@@ -2,7 +2,7 @@
 
 **Status:** Initial schema proposal / implementation baseline  
 **Database:** SQLite through Drift  
-**Initial schema:** version 1; **current implementation:** version 3  
+**Initial schema:** version 1; **current implementation:** version 5  
 **Date recorded:** 2026-11-08
 
 This document defines the first persistence boundary. It intentionally covers Accounts, Categories, and regular Income/Expense Transactions only. Later feature milestones will add their own tables through versioned migrations.
@@ -134,7 +134,7 @@ System category identifiers should be deterministic stable IDs derived from a do
 ## 5. Migration policy
 
 - schemaVersion starts at 1.
-- Fresh install: create the current schema (version 2) and seed built-in categories inside the initial creation transaction.
+- Initial baseline (version 2): create the then-current schema and seed built-in categories inside the initial creation transaction. Fresh installs now create the latest schema, version 5.
 - Every future schema change increments schemaVersion and adds an explicit onUpgrade migration step.
 - Migrations must be transactional and preserve existing rows and UUIDs.
 - Before a destructive/high-risk migration, create and validate a recovery snapshot as required by the backup/recovery design.
@@ -253,3 +253,27 @@ Key/value store (`key` TEXT primary key, `value` TEXT, `updated_at` INTEGER). Cu
 - An entry with repayments cannot be deleted. Deletion is a soft delete; a MyKhata Trash UI is not yet built.
 - Installment schedules are not part of version 3.
 - Multi-record checks run inside a database transaction.
+
+
+## 11. Version 4 addition: recurring transactions
+
+Recorded 2026-11-11. Version 4 adds the `recurring_rules` table, the nullable `transactions.recurring_rule_id` column, and the `transactions_recurring_rule_idx(recurring_rule_id, transaction_date)` index. The migration is additive and preserves existing transaction rows; legacy transactions have a null recurring-rule link.
+
+## 12. Version 5 addition: MyKhata settlement metadata
+
+Recorded 2026-12-01. Version 5 is an additive migration that adds three nullable TEXT columns. Existing records are preserved and all three columns remain null for legacy data.
+
+### khata_entries (addition)
+
+| Column | Type | Required | Meaning |
+|---|---|---:|---|
+| settlement_id | TEXT | No | Links an entry created or affected by a person-level settlement |
+
+### khata_repayments (additions)
+
+| Column | Type | Required | Meaning |
+|---|---|---:|---|
+| kind | TEXT | No | Distinguishes settlement-related adjustment records from ordinary cash repayments |
+| settlement_id | TEXT | No | Groups repayment/adjustment rows belonging to the same person-level settlement |
+
+The v5 migration adds `khata_entries.settlement_id`, `khata_repayments.kind`, and `khata_repayments.settlement_id` without rewriting existing rows. Ordinary historical repayments remain null in both new repayment columns; historical entries remain null in `settlement_id`. The current database schema version is **5**.

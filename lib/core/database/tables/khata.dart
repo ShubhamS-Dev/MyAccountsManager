@@ -34,6 +34,7 @@ class KhataEntries extends Table {
   IntColumn get createdAt => integer()();
   IntColumn get updatedAt => integer()();
   IntColumn get deletedAt => integer().nullable()();
+  TextColumn get settlementId => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -55,6 +56,8 @@ class KhataRepayments extends Table {
   IntColumn get createdAt => integer()();
   IntColumn get updatedAt => integer()();
   IntColumn get deletedAt => integer().nullable()();
+  TextColumn get kind => text().nullable()();
+  TextColumn get settlementId => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};

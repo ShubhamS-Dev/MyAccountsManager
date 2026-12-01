@@ -598,3 +598,11 @@ Validation status:
 - Category columns use explicit `Expense %` / `Income %` headings and fixed right-aligned numeric widths to preserve alignment for short values.
 - Version: `1.2.2+5`; About App label: `1.2.2 (build 5)`. No dependency, database schema, or migration change.
 - Validation: Flutter 3.47.9 / Dart 3.13.7 `flutter analyze --no-pub` passed with no issues; complete `flutter test --no-pub --reporter compact --timeout 2m` passed (245 tests). Dart formatting and `git diff --check` passed.
+
+
+## MyKhata settle-up — Part A data layer (2026-12-01)
+
+- Branch: `feature/20261201/khata-settle-up-v2`, created directly from `development/20261128` at `58b74da306cf5195083f87fb0e5e0ff949fab7e5`.
+- Bumped Drift schema version from 4 to 5 with an additive migration adding nullable `khata_entries.settlement_id`, `khata_repayments.kind`, and `khata_repayments.settlement_id`. Existing records are not rewritten; legacy values remain null.
+- Updated the committed `app_database.g.dart` alongside the schema declarations, migration test coverage, and this database schema documentation.
+- Validation status: pending GitHub Actions `flutter-validation.yml`; no local Flutter execution is claimed.

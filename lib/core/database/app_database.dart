@@ -34,7 +34,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -94,6 +94,15 @@ class AppDatabase extends _$AppDatabase {
         await migrator.createTable(recurringRules);
         await migrator.addColumn(transactions, transactions.recurringRuleId);
         await _createRecurringIndexes();
+      }
+      if (from < 5) {
+        // Additive only: settlement metadata; legacy records remain unchanged.
+        await migrator.addColumn(khataEntries, khataEntries.settlementId);
+        await migrator.addColumn(khataRepayments, khataRepayments.kind);
+        await migrator.addColumn(
+          khataRepayments,
+          khataRepayments.settlementId,
+        );
       }
     },
     beforeOpen: (details) async {

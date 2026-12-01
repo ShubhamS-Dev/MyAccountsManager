@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_accounts_manager/core/database/app_database.dart';
 import 'package:my_accounts_manager/features/accounts/data/accounts_repository.dart';
+import 'package:my_accounts_manager/features/my_khata/data/khata_repository.dart';
 import 'package:my_accounts_manager/features/transactions/data/transactions_repository.dart';
 
 void main() {
@@ -52,8 +53,8 @@ void main() {
     expect(await database.select(database.balanceAdjustments).get(), isEmpty);
   });
 
-  test('creates MyKhata and settings tables in schema version three', () async {
-    expect(database.schemaVersion, 4);
+  test('creates MyKhata and settings tables in schema version five', () async {
+    expect(database.schemaVersion, 5);
     expect(await database.select(database.khataPeople).get(), isEmpty);
     expect(await database.select(database.khataEntries).get(), isEmpty);
     expect(await database.select(database.khataRepayments).get(), isEmpty);
@@ -88,7 +89,7 @@ void main() {
     final version = await upgraded
         .customSelect('PRAGMA user_version')
         .getSingle();
-    expect(version.read<int>('user_version'), 4);
+    expect(version.read<int>('user_version'), 5);
   });
 
   test('upgrades a version three database to recurring rules', () async {
@@ -125,8 +126,53 @@ void main() {
     final version = await upgraded
         .customSelect('PRAGMA user_version')
         .getSingle();
-    expect(version.read<int>('user_version'), 4);
+    expect(version.read<int>('user_version'), 5);
   });
+
+  test(
+    'upgrades a version four database with nullable settlement metadata',
+    () async {
+      final directory = await Directory.systemTemp.createTemp('mam_migration');
+      addTearDown(() => directory.delete(recursive: true));
+      final file = File('${directory.path}/v4.sqlite');
+
+      final seeded = AppDatabase.forTesting(NativeDatabase(file));
+      final khata = KhataRepository(seeded);
+      final personId = await khata.createPerson(name: 'Legacy person');
+      final entryId = await khata.createEntry(
+        personId: personId,
+        direction: khataLent,
+        amountPaise: 25000,
+        entryDate: DateTime.utc(2026, 11, 1).millisecondsSinceEpoch,
+      );
+      final repaymentId = await khata.recordRepayment(
+        entryId: entryId,
+        amountPaise: 5000,
+        repaymentDate: DateTime.utc(2026, 11, 2).millisecondsSinceEpoch,
+      );
+      await seeded.customStatement('PRAGMA user_version = 4');
+      await seeded.close();
+
+      final upgraded = AppDatabase.forTesting(NativeDatabase(file));
+      addTearDown(upgraded.close);
+      final entry = await upgraded.customSelect(
+        'SELECT settlement_id FROM khata_entries WHERE id = ?',
+        variables: [Variable.withString(entryId)],
+      ).getSingle();
+      final repayment = await upgraded.customSelect(
+        'SELECT kind, settlement_id FROM khata_repayments WHERE id = ?',
+        variables: [Variable.withString(repaymentId)],
+      ).getSingle();
+
+      expect(entry.readNullable<String>('settlement_id'), isNull);
+      expect(repayment.readNullable<String>('kind'), isNull);
+      expect(repayment.readNullable<String>('settlement_id'), isNull);
+      final version = await upgraded
+          .customSelect('PRAGMA user_version')
+          .getSingle();
+      expect(version.read<int>('user_version'), 5);
+    },
+  );
 }
 
 /// Removes what schema version four added.
