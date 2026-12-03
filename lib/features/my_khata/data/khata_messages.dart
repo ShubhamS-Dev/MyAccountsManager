@@ -156,8 +156,10 @@ abstract final class KhataMessages {
           'Adjusted ${money(adjustedTotal)}: '
           '${first.map((i) => '${label(i)} ${money(adjusted[i.entry.id]!)}').join(', ')}',
         );
+        // The other side shows each entry's full amount, labelled as such
+        // so it is not read as the adjusted amount.
         lines.add(
-          'against '
+          'Against entry total${second.length > 1 ? 's' : ''}: '
           '${second.map((i) => '${label(i)} ${money(i.entry.amountPaise)}').join(', ')}',
         );
       }

@@ -289,7 +289,7 @@ class _SettleUpPageState extends ConsumerState<SettleUpPage> {
     final typed = cash;
     final buttonLabel = base.direction == null
         ? 'Settle up · nothing to pay'
-        : 'Settle${hidden ? '' : ' ${MoneyFormatter.formatPaise(typed)}'} · '
+        : 'Settle${hidden ? (_amountUntouched ? ' full amount' : '') : ' ${MoneyFormatter.formatPaise(typed)}'} · '
               '${youPay ? 'Paid to' : 'Received from'} $name';
     final smallerIsMine = base.receivablePaise <= base.payablePaise;
 
@@ -402,7 +402,9 @@ class _SettleUpPageState extends ConsumerState<SettleUpPage> {
                 key: const ValueKey('settle-up-amount'),
                 controller: _amountController,
                 accent: cashColor,
-                hint: hidden && _amountUntouched ? 'Full amount' : '0',
+                hint: hidden && _amountUntouched
+                    ? 'Leave empty to settle full amount'
+                    : '0',
                 validator: (value) {
                   if (_amountUntouched) return null;
                   final amount = parseAmountPaise(value ?? '');

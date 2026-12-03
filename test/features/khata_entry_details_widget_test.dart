@@ -277,6 +277,26 @@ void main() {
     expect(find.text('Settlement with Test'), findsOneWidget);
   });
 
+  khataWidgetTest('Part-settled entry keeps its amount fixed', (tester) async {
+    final id = await seedTest(tester);
+    final teshto = await entryId(tester, id, 'Teshto');
+    await run(
+      tester,
+      () => khata.recordSettlement(
+        personId: id,
+        paymentDate: daysAgo(0),
+        cashPaise: 35000,
+      ),
+    );
+    await pumpRouter(tester, '/khata/entries/$teshto');
+    await settle(tester, 4);
+
+    // Still open: it can be paid and edited, but not topped up.
+    expect(find.text('Paid to Test'), findsOneWidget);
+    expect(tooltip('Edit entry'), findsOneWidget);
+    expect(find.byKey(const ValueKey('khata-entry-add-more')), findsNothing);
+  });
+
   khataWidgetTest('Extra entry of a settlement cannot be edited or deleted', (
     tester,
   ) async {

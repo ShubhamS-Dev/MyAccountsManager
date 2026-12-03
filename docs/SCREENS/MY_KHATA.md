@@ -15,7 +15,7 @@ Independent lending and borrowing ledger. Nothing on these screens reads or chan
 - The extra entry a settlement creates cannot be edited, topped up or deleted; it changes only by undoing the settlement. It can still be paid.
 - A payment that belongs to a settlement cannot be removed on its own, and its entries cannot be deleted, topped up or have their amount changed until the settlement is undone.
 - An entry's date cannot be moved after its first payment.
-- Statements print each settlement as one block (date, what was adjusted, against which entries, and the cash part). CSV exports mark adjustment rows `Adjusted`.
+- Statements print each settlement as one block (date, "Adjusted ₹X:" with each entry's adjusted amount, "Against entry total:" (or "totals:") with each other-side entry's full amount, and the cash part). CSV exports mark adjustment rows `Adjusted`.
 
 ## MyKhata tab
 - Hero: net position (signed), You'll get and You'll give totals, shared amount privacy toggle.
@@ -39,7 +39,7 @@ Independent lending and borrowing ledger. Nothing on these screens reads or chan
 - Math card: "<Name> owes you · to get", "You owe <Name> · to give", then "You pay <Name>", "<Name> pays you" or "Nothing to pay" with the net.
 - When both sides are open and differ, a switch (on by default) "Adjust the ₹X <Name> owes you" or "Adjust the ₹X you owe <Name>". Off: nothing is adjusted; the total row and the amount default to the larger side's total, paid against that side, and the smaller side stays open for Add payment. Equal sides can only be cleared by adjusting, so the switch is hidden. Save is disabled while the settlement would change nothing.
 - "What happens to each entry" previews every affected entry: "You got · ₹600 adjusted + ₹400 paid" and a Settled or "₹Z to give" / "₹Z to get" pill. It updates live with the amount, the switch and the date.
-- Amount "You pay now" / "<Name> pays you now", prefilled with the net (the larger side's total when Adjust is off) and hidden when the net is 0. With amounts hidden the field is not pre-filled: it stays empty with a "Full amount" hint, and saving it empty pays the full amount. Date "Paid on" / "Received on" (oldest open entry to today); only entries dated on or before it count, with an "As of <date>" caption when it is not today. Optional note.
+- Amount "You pay now" / "<Name> pays you now", prefilled with the net (the larger side's total when Adjust is off) and hidden when the net is 0. With amounts hidden the field is not pre-filled: it stays empty with the hint "Leave empty to settle full amount", the button reads "Settle full amount · Paid to <Name>" (or "Received from"), and saving it empty pays the full amount. A typed amount switches the button back to "Settle · ...". Date "Paid on" / "Received on" (oldest open entry to today); only entries dated on or before it count, with an "As of <date>" caption when it is not today. Optional note.
 - Sticky caption: "After saving, <Name>'s balance is ₹0 and 3 entries are marked Settled. You can undo it." Button: "Settle ₹400 · Paid to <Name>", "Settle ₹300 · Received from <Name>" or "Settle up · nothing to pay".
 - More than the net: a dialog "More than you owe" (or "More than <Name> owes you") explains the extra becomes a new entry in the other direction, with "Back to edit" and "Settle with new entry of ₹100".
 - On save: SnackBar "Settled with <Name> · ₹400 paid" (or received, or no amount when hidden or nothing was paid; "Settled, extra saved as a new entry" with an extra) and Undo.

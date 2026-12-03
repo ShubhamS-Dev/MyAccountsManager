@@ -439,7 +439,7 @@ void main() {
     await pumpRouter(tester, '/khata/people/$id', hidden: true);
     router.push('/khata/people/$id/settle');
     await settle(tester, 6);
-    expect(find.text('Settle · Paid to Test'), findsOneWidget);
+    expect(find.text('Settle full amount · Paid to Test'), findsOneWidget);
     expect(find.textContaining('₹400'), findsNothing);
     expect(find.text('Adjust the $hiddenAmountMask Test owes you'), findsOne);
     // The amount field is not pre-filled with the net while hidden.
@@ -451,7 +451,18 @@ void main() {
     );
     expect(field.controller!.text, isEmpty);
     expect(find.text('400'), findsNothing);
-    expect(find.text('Full amount'), findsOneWidget);
+    expect(find.text('Leave empty to settle full amount'), findsOneWidget);
+    // A typed amount drops the full-amount label; clearing brings it back.
+    final amount = find.descendant(
+      of: find.byKey(const ValueKey('settle-up-amount')),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(amount, '100');
+    await settle(tester, 2);
+    expect(find.text('Settle · Paid to Test'), findsOneWidget);
+    await tester.enterText(amount, '');
+    await settle(tester, 2);
+    expect(find.text('Settle full amount · Paid to Test'), findsOneWidget);
     await tapSave(tester);
     expect(find.text('Settled with Test'), findsOneWidget);
     // An untouched empty field pays the full amount.

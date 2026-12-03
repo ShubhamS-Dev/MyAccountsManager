@@ -3,7 +3,8 @@
 ## Unreleased
 
 ### MyKhata settle up: second review fixes (2026-12-03)
-- With amounts hidden, the Settle up amount field is no longer pre-filled with the net; it stays empty with a "Full amount" hint and still pays the full amount.
+- With amounts hidden, the Settle up amount field is no longer pre-filled with the net; it stays empty with the hint "Leave empty to settle full amount", the button reads "Settle full amount", and saving it empty pays the full amount.
+- Statement settlement blocks label the other side "Against entry total:" so entry totals are not read as adjusted amounts.
 - Entries that have payments from a settlement cannot be topped up or have their amount changed until the settlement is undone; Entry details hides Add more for them.
 - An entry's date cannot be moved after its first payment.
 - A settlement that leaves something to pay is refused with no cash amount.

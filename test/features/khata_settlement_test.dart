@@ -724,8 +724,43 @@ void main() {
         contains(
           'Settlement · 30 Nov 2026\n'
           'Adjusted ₹600: Test ₹100, Testing ₹500\n'
-          'against Teshto ₹1,000\n'
+          'Against entry total: Teshto ₹1,000\n'
           'You paid ₹400',
+        ),
+      );
+    });
+
+    test('statement labels several entry totals in plural', () async {
+      final other = await khata.createPerson(name: 'Asha');
+      await khata.createEntry(
+        personId: other,
+        direction: khataLent,
+        amountPaise: 10000,
+        entryDate: day(1),
+        note: 'Lunch',
+      );
+      for (final (amount, note) in [(3000, 'Taxi'), (9000, 'Tickets')]) {
+        await khata.createEntry(
+          personId: other,
+          direction: khataBorrowed,
+          amountPaise: amount,
+          entryDate: day(2),
+          note: note,
+        );
+      }
+      await khata.recordSettlement(personId: other, paymentDate: day(30));
+      final text = KhataMessages.statement(
+        name: 'Asha',
+        entries: await khata.watchEntries(personId: other).first,
+        repayments: await khata.activeRepayments(personId: other),
+        today: day(30),
+      );
+      expect(
+        text,
+        contains(
+          'Adjusted ₹100: Lunch ₹100\n'
+          'Against entry totals: Taxi ₹30, Tickets ₹90\n'
+          'You paid ₹20',
         ),
       );
     });

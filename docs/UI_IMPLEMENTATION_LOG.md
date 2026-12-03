@@ -649,3 +649,11 @@ Validation status:
 - `recordSettlement` rejects zero cash when the plan leaves something to pay ("Enter an amount greater than zero."); the negative-amount ArgumentError text is corrected.
 - Kept: the Person Details reminder shows only when the net is positive and uses the net (brief 3.4). The statement's "against" line shows each entry's amount (the brief's example); the top-up and amount guard above keeps that amount stable.
 - Tests: repository tests for each guard; the hidden-amounts widget test now checks the empty field, the hint and a full settlement. Local `dart format`, `flutter analyze --no-pub`, `flutter test --no-pub` (295 tests) and `build_runner` (no changes) passed.
+
+## MyKhata settle up: follow-up to the second review (2026-12-03)
+
+- Hidden amounts: hint "Leave empty to settle full amount"; while the field is empty the button reads "Settle full amount · Paid to <Name>" / "Received from <Name>", so the full-amount outcome is visible before saving.
+- Statement: the second line of a settlement block reads "Against entry total: Teshto ₹1,000" ("totals" for several entries). Amounts are still the full entry amounts, as the brief specifies; the label separates them from the adjusted amounts above. This changes the brief's literal example ("against Teshto ₹1,000") at the user's request.
+- Reminder: checked against brief 3.4 ("shown only when NET > 0 ... uses the NET amount ... hide it otherwise"). Kept net-based.
+- Regression coverage audit of both reviews: every fix has a test except the `mounted` checks in Settle up error handlers (no reliable way to dispose mid-save in a widget test) and the disabled Save button (unreachable in the UI once equal sides hide the switch; the equal-sides test covers that path). Added: hidden typed/cleared button label, plural statement totals, Add more hidden on a part-settled entry.
+- Local `dart format`, `flutter analyze --no-pub`, `flutter test --no-pub` (297 tests) and `build_runner` (no changes) passed.
