@@ -95,13 +95,24 @@ void main() {
         paymentDate: day(30),
         adjust: false,
       );
+      // Defaults to the larger side's total; the smaller side stays open.
       expect(plan.adjustPaise, 0);
       expect(plan.ceilingPaise, 100000);
-      expect(plan.cashPaise, 40000);
-      expect(byId(plan)['teshto'], (0, 40000));
-      expect(plan.settledCount, 0);
-      expect(plan.remainingNetPaise, 0);
+      expect(plan.cashPaise, 100000);
+      expect(byId(plan)['teshto'], (0, 100000));
+      expect(byId(plan)['test'], (0, 0));
+      expect(plan.settledCount, 1);
+      expect(plan.remainingNetPaise, 60000);
       expect(plan.settlesAll, isFalse);
+
+      final net = planKhataSettlement(
+        entries: testCase,
+        paymentDate: day(30),
+        adjust: false,
+        cashPaise: 40000,
+      );
+      expect(byId(net)['teshto'], (0, 40000));
+      expect(net.settledCount, 0);
     });
 
     test('part payment leaves the rest open', () {
@@ -482,6 +493,115 @@ void main() {
       expect(before.netPaise, -40000);
       expect(after.netPaise + 40000, 40000);
       expect(after.netPaise, 0);
+    });
+
+    test('keeps the note when nothing is paid in cash', () async {
+      final even = await khata.createPerson(name: 'Even');
+      for (final direction in [khataLent, khataBorrowed]) {
+        await khata.createEntry(
+          personId: even,
+          direction: direction,
+          amountPaise: 50000,
+          entryDate: day(1),
+        );
+      }
+      final result = await khata.recordSettlement(
+        personId: even,
+        paymentDate: day(30),
+        note: 'Cleared over dinner',
+      );
+      final detail = (await khata.watchSettlement(result.settlementId).first)!;
+      expect(detail.cashPaise, 0);
+      expect(detail.note, 'Cleared over dinner');
+      final rows = await database.select(database.khataRepayments).get();
+      expect(rows.where((r) => r.note != null), hasLength(1));
+      final text = KhataMessages.statement(
+        name: 'Even',
+        entries: await khata.watchEntries(personId: even).first,
+        repayments: await khata.activeRepayments(personId: even),
+        today: day(30),
+      );
+      expect(text, contains('Nothing to pay · Cleared over dinner'));
+    });
+
+    test('the extra entry changes only by undoing the settlement', () async {
+      final result = await khata.recordSettlement(
+        personId: person,
+        paymentDate: day(30),
+        cashPaise: 50000,
+        allowExcess: true,
+      );
+      final extra = result.excessEntryId!;
+      Matcher undoFirst() => throwsA(
+        isA<StateError>().having(
+          (e) => e.message,
+          'message',
+          'Undo the settlement first.',
+        ),
+      );
+      await expectLater(khata.deleteEntry(extra), undoFirst());
+      await expectLater(
+        khata.topUpEntry(entryId: extra, amountPaise: 100),
+        undoFirst(),
+      );
+      await expectLater(
+        khata.updateEntry(
+          entryId: extra,
+          amountPaise: 20000,
+          entryDate: day(30),
+        ),
+        undoFirst(),
+      );
+      final detail = (await khata.watchSettlement(result.settlementId).first)!;
+      expect(detail.excessPaise, 10000);
+    });
+
+    test('undo names the later settlement that used the extra entry', () async {
+      final first = await khata.recordSettlement(
+        personId: person,
+        paymentDate: day(30),
+        cashPaise: 50000,
+        allowExcess: true,
+      );
+      // The extra entry (they owe you ₹100) is adjusted by a later one.
+      await khata.createEntry(
+        personId: person,
+        direction: khataBorrowed,
+        amountPaise: 10000,
+        entryDate: day(30),
+      );
+      await khata.recordSettlement(personId: person, paymentDate: day(30));
+      await expectLater(
+        khata.undoSettlement(first.settlementId),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            'Undo the later settlement first.',
+          ),
+        ),
+      );
+    });
+
+    test('lines remember whether the settlement cleared the entry', () async {
+      final result = await khata.recordSettlement(
+        personId: person,
+        paymentDate: day(30),
+        cashPaise: 35000,
+      );
+      var detail = (await khata.watchSettlement(result.settlementId).first)!;
+      expect(detail.payable.single.dueBeforePaise, 100000);
+      expect(detail.payable.single.clearedEntry, isFalse);
+      // A later payment settles Teshto; the settlement did not.
+      await khata.recordRepayment(
+        entryId: teshto,
+        amountPaise: 5000,
+        repaymentDate: day(30),
+      );
+      detail = (await khata.watchSettlement(result.settlementId).first)!;
+      expect(detail.payable.single.item.isSettled, isTrue);
+      expect(detail.payable.single.clearedEntry, isFalse);
+      expect(detail.receivable.every((line) => line.clearedEntry), isTrue);
     });
 
     test('CSV marks adjustment rows Adjusted', () async {

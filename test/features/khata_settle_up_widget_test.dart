@@ -275,6 +275,79 @@ void main() {
     expect(find.text('Adjust the ₹600 Test owes you'), findsNothing);
   });
 
+  khataWidgetTest('Adjust off pays the larger side in full by default', (
+    tester,
+  ) async {
+    final id = await seedTest(tester);
+    await openSettleUp(tester, id);
+    await tester.tap(find.byKey(const ValueKey('settle-up-adjust')));
+    await settle(tester, 4);
+    final math = find.byKey(const ValueKey('settle-up-math'));
+    expect(
+      find.descendant(of: math, matching: find.text('You pay Test')),
+      findsOne,
+    );
+    expect(
+      find.descendant(of: math, matching: find.text('₹1,000')),
+      findsNWidgets(2),
+    );
+    expect(previewRow('You got · ₹1,000 paid'), findsOneWidget);
+    expect(previewRow('Test · ₹100'), findsNothing);
+    expect(find.text('Settle ₹1,000 · Paid to Test'), findsOneWidget);
+    expect(
+      find.text(
+        "After saving, you'll get ₹600 from Test and 1 entry is marked "
+        'Settled. You can undo it.',
+      ),
+      findsOneWidget,
+    );
+    await tapSave(tester);
+    expect(await outstanding(tester, id), {
+      'Test': 10000,
+      'Testing': 50000,
+      'Teshto': 0,
+    });
+  });
+
+  khataWidgetTest('Equal sides hide the Adjust switch', (tester) async {
+    final id = await run(tester, () async {
+      final id = await khata.createPerson(name: 'Aman');
+      await khata.createEntry(
+        personId: id,
+        direction: khataLent,
+        amountPaise: 30000,
+        entryDate: daysAgo(3),
+      );
+      await khata.createEntry(
+        personId: id,
+        direction: khataLent,
+        amountPaise: 20000,
+        entryDate: daysAgo(3),
+      );
+      await khata.createEntry(
+        personId: id,
+        direction: khataBorrowed,
+        amountPaise: 50000,
+        entryDate: daysAgo(2),
+      );
+      return id;
+    });
+    await pumpRouter(tester, '/khata/people/$id');
+    expect(find.text('3 entries are still open'), findsOneWidget);
+    expect(
+      find.text(
+        'Each side cancels out, but none of them is cleared until you '
+        'settle up.',
+      ),
+      findsOneWidget,
+    );
+    router.push('/khata/people/$id/settle');
+    await settle(tester, 6);
+    expect(find.byKey(const ValueKey('settle-up-adjust')), findsNothing);
+    await tapSave(tester);
+    expect(find.text('Settled with Aman'), findsOneWidget);
+  });
+
   khataWidgetTest('More than you owe asks before booking a new entry', (
     tester,
   ) async {

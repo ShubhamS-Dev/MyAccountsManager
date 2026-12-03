@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### MyKhata settle up: review fixes (2026-12-03)
+- Adjust off now defaults to paying the larger side in full, and the math card shows that amount (approved change to the brief's net default).
+- Equal sides hide the Adjust switch, and Save is disabled when nothing would change, so Settle up can no longer get stuck on "Nothing is due."
+- A note on a settlement with no cash is kept and shown.
+- The extra entry a settlement creates cannot be edited, topped up or deleted, only undone with the settlement.
+- Undo names a later settlement that used the extra entry; the Settlement detail wording no longer changes after later payments; the even-but-open card wording fits three or more entries.
+
 ### MyKhata settle up: Entry details, Add payment and wording (2026-12-03)
 - Entry details: Edit and Delete in the app bar, Received / Paid in full header, To get / To give pill, Settle up hint, "Received from" / "Paid to" primary action and a full-width Add more to this entry.
 - Payments list: signed cash rows with Received / Paid pills, Adjusted rows naming the entries they were cancelled against, settlement rows that open the settlement and cannot be removed one by one, and a "Part of a settlement" card.

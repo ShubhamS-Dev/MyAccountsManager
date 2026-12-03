@@ -125,7 +125,8 @@ class SettlementDetailPage extends ConsumerWidget {
                 '“${khataEntryLabel(cashSide.single.item)}”'
           : '${money(detail.adjustedPaise)} of what '
                 '${otherLent ? 'you owed' : '$name owed you'}';
-      final fullyCleared = cashSide.every((line) => line.item.isSettled);
+      // From the saved rows, so later payments do not change the wording.
+      final fullyCleared = cashSide.every((line) => line.clearedEntry);
       final paid = switch (detail.cashDirection) {
         null => '',
         _ =>

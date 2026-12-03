@@ -360,9 +360,11 @@ class PersonDetailsPage extends ConsumerWidget {
                   textColor: scheme.warningText,
                   icon: Icons.error_outline_rounded,
                   title: '${summary.openEntries} entries are still open',
-                  text:
-                      'Each side cancels out, but neither entry is cleared '
-                      'until you settle up.',
+                  text: summary.openEntries == 2
+                      ? 'Each side cancels out, but neither entry is cleared '
+                            'until you settle up.'
+                      : 'Each side cancels out, but none of them is cleared '
+                            'until you settle up.',
                 ),
               ],
               if (latest != null) ...[

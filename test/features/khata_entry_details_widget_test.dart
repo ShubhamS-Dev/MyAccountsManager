@@ -277,6 +277,31 @@ void main() {
     expect(find.text('Settlement with Test'), findsOneWidget);
   });
 
+  khataWidgetTest('Extra entry of a settlement cannot be edited or deleted', (
+    tester,
+  ) async {
+    final id = await seedTest(tester);
+    final result = await run(
+      tester,
+      () => khata.recordSettlement(
+        personId: id,
+        paymentDate: daysAgo(0),
+        cashPaise: 50000,
+        allowExcess: true,
+      ),
+    );
+    await pumpRouter(tester, '/khata/entries/${result.excessEntryId}');
+    expect(find.text('Test owes you'), findsOneWidget);
+    expect(tooltip('Edit entry'), findsNothing);
+    expect(tooltip('Undo the settlement first'), findsOneWidget);
+    final delete = tester.widget<IconButton>(
+      find.byKey(const ValueKey('khata-entry-delete')),
+    );
+    expect(delete.onPressed, isNull);
+    expect(find.byKey(const ValueKey('khata-entry-add-more')), findsNothing);
+    expect(find.text('Received from Test'), findsOneWidget);
+  });
+
   khataWidgetTest('Entry settled by a plain payment keeps the remove rule', (
     tester,
   ) async {

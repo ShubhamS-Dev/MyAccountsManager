@@ -278,7 +278,9 @@ class KhataSettlementPlan {
 
 /// Plans a settlement: when [adjust] is set, the smaller side total is
 /// cancelled against the other side, oldest entries first on both sides;
-/// [cashPaise] (default: the net) then settles the larger side oldest first.
+/// [cashPaise] then settles the larger side oldest first. It defaults to
+/// what that side can take: the net when adjusting, otherwise the larger
+/// side's total.
 /// Only open entries dated on or before [paymentDate] are eligible.
 KhataSettlementPlan planKhataSettlement({
   required List<KhataEntryItem> entries,
@@ -312,7 +314,6 @@ KhataSettlementPlan planKhataSettlement({
       ? khataBorrowed
       : khataLent;
   final net = (receivablePaise - payablePaise).abs();
-  final cash = cashPaise ?? (direction == null ? 0 : net);
 
   List<int> spread(List<KhataEntryItem> items, int amount, [List<int>? used]) {
     var remaining = amount;
@@ -336,6 +337,7 @@ KhataSettlementPlan planKhataSettlement({
       : direction == khataBorrowed
       ? payablePaise
       : 0;
+  final cash = cashPaise ?? ceiling;
   final applied = cash < ceiling ? cash : ceiling;
   final excess = cash - applied;
   final receivableCash = direction == khataLent
@@ -407,13 +409,20 @@ class KhataSettlementLine {
     required this.item,
     required this.adjustedPaise,
     required this.cashPaise,
+    required this.dueBeforePaise,
   });
 
   final KhataEntryItem item;
   final int adjustedPaise;
   final int cashPaise;
 
+  /// What was due on the entry just before this settlement.
+  final int dueBeforePaise;
+
   int get appliedPaise => adjustedPaise + cashPaise;
+
+  /// The settlement itself cleared the entry, whatever happened later.
+  bool get clearedEntry => appliedPaise >= dueBeforePaise;
 }
 
 /// A saved settlement as listed on Person Details.
@@ -740,6 +749,7 @@ class KhataRepository {
     _requireDueDate(entryDate, dueDate);
     return _database.transaction(() async {
       final current = await _requireActiveEntry(entryId);
+      _requireNotFromSettlement(current);
       final repaid = await _repaidPaise(entryId);
       if (repaid >= current.amountPaise) {
         throw StateError('Settled entries cannot be edited.');
@@ -769,7 +779,7 @@ class KhataRepository {
   /// Soft-deletes an entry that has no repayments recorded against it.
   Future<void> deleteEntry(String entryId) {
     return _database.transaction(() async {
-      await _requireActiveEntry(entryId);
+      _requireNotFromSettlement(await _requireActiveEntry(entryId));
       final inSettlement =
           await (_database.select(_database.khataRepayments)
                 ..where(
@@ -1039,6 +1049,9 @@ class KhataRepository {
       final settlementId = _uuid.v4();
       final now = _now();
       final ids = <String>[];
+      // The note goes on the cash rows; with no cash, on the first row so
+      // it is not lost.
+      var noteForAdjustment = plan.cashPaise == 0;
       Future<void> insert(
         KhataSettlementAllocation allocation,
         String kind,
@@ -1046,6 +1059,8 @@ class KhataRepository {
       ) async {
         if (paise <= 0) return;
         final id = _uuid.v4();
+        final withNote = kind == khataCashKind || noteForAdjustment;
+        noteForAdjustment = false;
         await _database
             .into(_database.khataRepayments)
             .insert(
@@ -1053,7 +1068,7 @@ class KhataRepository {
                 id: id,
                 entryId: allocation.item.entry.id,
                 amountPaise: paise,
-                note: Value(kind == khataCashKind ? normalizedNote : null),
+                note: Value(withNote ? normalizedNote : null),
                 repaymentDate: paymentDate,
                 createdAt: now,
                 updatedAt: now,
@@ -1113,7 +1128,15 @@ class KhataRepository {
                 ..where((row) => row.deletedAt.isNull()))
               .get();
       for (final extra in extras) {
-        if (await _repaidPaise(extra.id) > 0) {
+        final payments =
+            await (_database.select(_database.khataRepayments)
+                  ..where((row) => row.entryId.equals(extra.id))
+                  ..where((row) => row.deletedAt.isNull()))
+                .get();
+        if (payments.any((row) => row.settlementId != null)) {
+          throw StateError('Undo the later settlement first.');
+        }
+        if (payments.isNotEmpty) {
           throw StateError('Remove the payments on the extra entry first.');
         }
       }
@@ -1161,6 +1184,11 @@ class KhataRepository {
         s.settlement_id AS s_settlement_id, s.kind AS s_kind,
         s.amount_paise AS s_amount, s.note AS s_note,
         s.repayment_date AS s_date, s.created_at AS s_created_at,
+        (SELECT COALESCE(SUM(b.amount_paise), 0) FROM khata_repayments b
+          WHERE b.entry_id = e.id AND b.deleted_at IS NULL
+            AND b.created_at < s.created_at
+            AND (b.settlement_id IS NULL
+              OR b.settlement_id <> s.settlement_id)) AS s_paid_before,
         0 AS s_is_extra
       FROM khata_repayments s
       INNER JOIN khata_entries e ON e.id = s.entry_id AND e.deleted_at IS NULL
@@ -1173,6 +1201,7 @@ class KhataRepository {
         e.settlement_id AS s_settlement_id, NULL AS s_kind,
         0 AS s_amount, NULL AS s_note,
         e.entry_date AS s_date, e.created_at AS s_created_at,
+        0 AS s_paid_before,
         1 AS s_is_extra
       FROM khata_entries e
       INNER JOIN khata_people p ON p.id = e.person_id
@@ -1216,19 +1245,25 @@ class KhataRepository {
       final items = <String, KhataEntryItem>{};
       final adjusted = <String, int>{};
       final cash = <String, int>{};
-      String? note;
+      final paidBefore = <String, int>{};
+      String? cashNote;
+      String? anyNote;
       for (final row in paid) {
         final item = _entryItem(row);
         final entryId = item.entry.id;
         final amount = row.read<int>('s_amount');
         items[entryId] = item;
+        paidBefore[entryId] = row.read<int>('s_paid_before');
+        final rowNote = row.readNullable<String>('s_note');
+        anyNote ??= rowNote;
         if (row.readNullable<String>('s_kind') == khataAdjustmentKind) {
           adjusted[entryId] = (adjusted[entryId] ?? 0) + amount;
         } else {
           cash[entryId] = (cash[entryId] ?? 0) + amount;
-          note ??= row.readNullable<String>('s_note');
+          cashNote ??= rowNote;
         }
       }
+      final note = cashNote ?? anyNote;
       final ordered = items.values.toList()..sort(byAge);
       final lines = [
         for (final item in ordered)
@@ -1236,6 +1271,8 @@ class KhataRepository {
             item: item,
             adjustedPaise: adjusted[item.entry.id] ?? 0,
             cashPaise: cash[item.entry.id] ?? 0,
+            dueBeforePaise:
+                item.entry.amountPaise - (paidBefore[item.entry.id] ?? 0),
           ),
       ];
       final receivable = lines.where((line) => line.item.isLent).toList();
@@ -1280,6 +1317,7 @@ class KhataRepository {
     _requireAmount(amountPaise);
     return _database.transaction(() async {
       final entry = await _requireActiveEntry(entryId);
+      _requireNotFromSettlement(entry);
       if (await _repaidPaise(entryId) >= entry.amountPaise) {
         throw StateError('Settled entries cannot be topped up.');
       }
@@ -1342,6 +1380,13 @@ class KhataRepository {
             .getSingleOrNull();
     if (entry == null) throw StateError('Entry not found.');
     return entry;
+  }
+
+  /// The extra entry a settlement created changes only by undoing it.
+  static void _requireNotFromSettlement(KhataEntryRow entry) {
+    if (entry.settlementId != null) {
+      throw StateError('Undo the settlement first.');
+    }
   }
 
   Future<int> _repaidPaise(String entryId) async {

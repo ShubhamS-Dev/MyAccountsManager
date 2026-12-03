@@ -10,7 +10,9 @@ Independent lending and borrowing ledger. Nothing on these screens reads or chan
 
 ## Data rules for settlements
 - Settle up works on one person in one database transaction. It adjusts the smaller side total against the other side, oldest entries first on both sides, then records the remaining net as a cash payment against the larger side, oldest first. Only open entries dated on or before the payment date count.
-- Every row a settlement writes shares one settlement id, so it can be viewed and undone together. Undo is always allowed, unless the extra entry it created already has payments.
+- Every row a settlement writes shares one settlement id, so it can be viewed and undone together. Undo is always allowed, unless the extra entry it created already has payments (or a later settlement used it: undo that one first).
+- The note is saved with the cash part, or with the adjustment when nothing is paid in cash.
+- The extra entry a settlement creates cannot be edited, topped up or deleted; it changes only by undoing the settlement. It can still be paid.
 - A payment that belongs to a settlement cannot be removed on its own, and its entries cannot be deleted until the settlement is undone.
 - Statements print each settlement as one block (date, what was adjusted, against which entries, and the cash part). CSV exports mark adjustment rows `Adjusted`.
 
@@ -34,9 +36,9 @@ Independent lending and borrowing ledger. Nothing on these screens reads or chan
 ## Settle up (`/khata/people/:id/settle`)
 - Clears both directions with one person in one step. The amount both sides cancel (the smaller side) is Adjusted, oldest entries first on each side; the difference is paid in cash against the larger side, oldest first.
 - Math card: "<Name> owes you · to get", "You owe <Name> · to give", then "You pay <Name>", "<Name> pays you" or "Nothing to pay" with the net.
-- When both sides are open, a switch (on by default) "Adjust the ₹X <Name> owes you" or "Adjust the ₹X you owe <Name>". Off: cash only, against the larger side.
+- When both sides are open and differ, a switch (on by default) "Adjust the ₹X <Name> owes you" or "Adjust the ₹X you owe <Name>". Off: nothing is adjusted; the total row and the amount default to the larger side's total, paid against that side, and the smaller side stays open for Add payment. Equal sides can only be cleared by adjusting, so the switch is hidden. Save is disabled while the settlement would change nothing.
 - "What happens to each entry" previews every affected entry: "You got · ₹600 adjusted + ₹400 paid" and a Settled or "₹Z to give" / "₹Z to get" pill. It updates live with the amount, the switch and the date.
-- Amount "You pay now" / "<Name> pays you now", prefilled with the net and hidden when the net is 0. Date "Paid on" / "Received on" (oldest open entry to today); only entries dated on or before it count, with an "As of <date>" caption when it is not today. Optional note.
+- Amount "You pay now" / "<Name> pays you now", prefilled with the net (the larger side's total when Adjust is off) and hidden when the net is 0. Date "Paid on" / "Received on" (oldest open entry to today); only entries dated on or before it count, with an "As of <date>" caption when it is not today. Optional note.
 - Sticky caption: "After saving, <Name>'s balance is ₹0 and 3 entries are marked Settled. You can undo it." Button: "Settle ₹400 · Paid to <Name>", "Settle ₹300 · Received from <Name>" or "Settle up · nothing to pay".
 - More than the net: a dialog "More than you owe" (or "More than <Name> owes you") explains the extra becomes a new entry in the other direction, with "Back to edit" and "Settle with new entry of ₹100".
 - On save: SnackBar "Settled with <Name> · ₹400 paid" (or received, or no amount when hidden or nothing was paid; "Settled, extra saved as a new entry" with an extra) and Undo.

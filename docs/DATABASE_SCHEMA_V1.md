@@ -270,5 +270,7 @@ Rules enforced in KhataRepository:
 - `recordSettlement` runs in one transaction. It cancels the smaller side total against the other side, oldest entries first on both sides, then applies the cash amount to the larger side oldest first. Only open entries dated on or before the payment date count.
 - Adjustment rows count as repaid, so outstanding amounts, summaries, edit and top-up rules are unchanged.
 - `undoSettlement` soft-deletes every active row with the settlement id and the extra entry. It is refused only when the extra entry has payments of its own.
-- A repayment with a settlement id cannot be removed on its own, and an entry with settlement rows cannot be deleted until the settlement is undone.
+- A repayment with a settlement id cannot be removed on its own, and an entry with settlement rows cannot be deleted until the settlement is undone. An entry with a settlement id (the extra entry) cannot be edited, topped up or deleted.
+- The cash note is stored on the cash rows; with no cash it is stored on the first adjustment row.
+- Without adjusting, the cash defaults to the larger side's total (decided 2026-12-03 in review; the brief's default was the net).
 - Backup and restore copy every table and column generically, so the new columns round-trip without code changes.

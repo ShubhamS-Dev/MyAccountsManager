@@ -127,7 +127,10 @@ abstract final class KhataMessages {
       var cash = 0;
       String? cashDirection;
       String? note;
+      // With no cash the note is kept on an adjustment row.
+      String? anyNote;
       for (final row in rows) {
+        anyNote ??= row.note;
         if (row.kind == khataAdjustmentKind) {
           adjusted[row.entryId] =
               (adjusted[row.entryId] ?? 0) + row.amountPaise;
@@ -137,6 +140,7 @@ abstract final class KhataMessages {
           note ??= row.note;
         }
       }
+      note ??= anyNote;
       final adjustedItems = [for (final id in adjusted.keys) byId[id]!];
       // The side fully cancelled is listed first, the cash side after it.
       final firstIsLent = cashDirection != khataLent;

@@ -75,20 +75,33 @@ class _SettleUpPageState extends ConsumerState<SettleUpPage> {
     });
   }
 
+  /// Equal sides can only be cleared by adjusting, so the switch is hidden
+  /// and adjusting always applies.
+  bool _adjustFor(List<KhataEntryItem> entries) {
+    if (_adjust) return true;
+    final plan = planKhataSettlement(
+      entries: entries,
+      paymentDate: _paymentDate,
+      adjust: false,
+    );
+    return plan.receivablePaise == plan.payablePaise;
+  }
+
   KhataSettlementPlan _plan(List<KhataEntryItem> entries, {int? cashPaise}) =>
       planKhataSettlement(
         entries: entries,
         paymentDate: _paymentDate,
         cashPaise: cashPaise,
-        adjust: _adjust,
+        adjust: _adjustFor(entries),
       );
 
-  /// Cash typed by the user (the net until they change it); zero when there
-  /// is nothing to pay.
+  /// Cash typed by the user (the plan's default until they change it: the
+  /// net, or the larger side's total when not adjusting); zero when there is
+  /// nothing to pay.
   int _cash(KhataSettlementPlan base) => base.direction == null
       ? 0
       : _amountUntouched
-      ? base.netPaise
+      ? base.cashPaise
       : parseAmountPaise(_amountController.text) ?? 0;
 
   Future<void> _save(List<KhataEntryItem> entries, String name) async {
@@ -101,8 +114,8 @@ class _SettleUpPageState extends ConsumerState<SettleUpPage> {
     final youPay = plan.direction == khataBorrowed;
     if (plan.excessPaise > 0) {
       final owe = youPay
-          ? 'you owe $name ${money(plan.netPaise)}'
-          : '$name owes you ${money(plan.netPaise)}';
+          ? 'you owe $name ${money(plan.ceilingPaise)}'
+          : '$name owes you ${money(plan.ceilingPaise)}';
       final newEntry = youPay
           ? '$name owes you ${money(plan.excessPaise)}'
           : 'you owe $name ${money(plan.excessPaise)}';
@@ -136,7 +149,7 @@ class _SettleUpPageState extends ConsumerState<SettleUpPage> {
         personId: widget.personId,
         paymentDate: _paymentDate,
         cashPaise: cash,
-        adjust: _adjust,
+        adjust: _adjustFor(entries),
         note: _noteController.text,
         allowExcess: plan.excessPaise > 0,
       );
@@ -231,13 +244,18 @@ class _SettleUpPageState extends ConsumerState<SettleUpPage> {
     String money(int paise) =>
         hidden ? hiddenAmountMask : MoneyFormatter.formatPaise(paise);
     final base = _plan(items);
-    if (base.direction != null) _syncAmount(base.netPaise);
+    if (base.direction != null) _syncAmount(base.cashPaise);
     final cash = _cash(base);
     final plan = _plan(items, cashPaise: cash);
     final youPay = base.direction == khataBorrowed;
     final theyPay = base.direction == khataLent;
     final cashColor = youPay ? scheme.negativeText : scheme.positiveText;
-    final bothSides = base.receivablePaise > 0 && base.payablePaise > 0;
+    // The switch matters only when the sides differ: equal sides always
+    // adjust.
+    final bothSides =
+        base.receivablePaise > 0 &&
+        base.payablePaise > 0 &&
+        base.receivablePaise != base.payablePaise;
     final oldest = open
         .map((item) => item.entry.entryDate)
         .reduce((a, b) => a < b ? a : b);
@@ -308,7 +326,7 @@ class _SettleUpPageState extends ConsumerState<SettleUpPage> {
                         : theyPay
                         ? '$name pays you'
                         : 'Nothing to pay',
-                    amount: money(base.netPaise),
+                    amount: money(base.ceilingPaise),
                     color: scheme.onSurface,
                     bold: true,
                   ),
@@ -450,7 +468,10 @@ class _SettleUpPageState extends ConsumerState<SettleUpPage> {
               icon: Icons.check_rounded,
               gradient: AppColors.heroGradient,
               loading: _saving,
-              onPressed: () => _save(items, name),
+              // Nothing would change (for example a zero amount): no save.
+              onPressed: plan.affected.isEmpty
+                  ? null
+                  : () => _save(items, name),
             ),
           ],
         ),

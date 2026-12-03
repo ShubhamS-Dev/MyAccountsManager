@@ -101,29 +101,35 @@ class KhataEntryDetailsPage extends ConsumerWidget {
     final item = entry.valueOrNull;
     final open = item != null && !item.isSettled;
     final hasPayments = (item?.repaidPaise ?? 0) > 0;
+    // The extra entry of a settlement changes only by undoing it.
+    final fromSettlement = item?.entry.settlementId != null;
     final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Entry details'),
         actions: [
-          if (open) ...[
+          if (open && !fromSettlement)
             IconButton(
               key: const ValueKey('khata-entry-edit'),
               tooltip: 'Edit entry',
               onPressed: () => context.push('/khata/entries/$entryId/edit'),
               icon: const Icon(Icons.edit_outlined),
             ),
+          if (open)
             IconButton(
               key: const ValueKey('khata-entry-delete'),
-              tooltip: hasPayments
+              tooltip: fromSettlement
+                  ? 'Undo the settlement first'
+                  : hasPayments
                   ? 'Undo or remove its payments first'
                   : 'Delete entry',
               color: scheme.negativeText,
-              onPressed: hasPayments ? null : () => _deleteEntry(context, ref),
+              onPressed: hasPayments || fromSettlement
+                  ? null
+                  : () => _deleteEntry(context, ref),
               icon: const Icon(Icons.delete_outline_rounded),
             ),
-          ],
           const SizedBox(width: AppSpacing.xs),
         ],
       ),
@@ -368,20 +374,21 @@ class _EntryBody extends ConsumerWidget {
             gradient: AppColors.heroGradient,
             onPressed: () => context.push('/khata/entries/$entryId/repay'),
           ),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              key: const ValueKey('khata-entry-add-more'),
-              onPressed: onTopUp,
-              icon: const Icon(Icons.add_rounded, size: 16),
-              label: const Text(
-                'Add more to this entry',
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.ellipsis,
+          if (row.settlementId == null)
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                key: const ValueKey('khata-entry-add-more'),
+                onPressed: onTopUp,
+                icon: const Icon(Icons.add_rounded, size: 16),
+                label: const Text(
+                  'Add more to this entry',
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
-          ),
           const SizedBox(height: AppSpacing.md),
         ],
         AppCard(

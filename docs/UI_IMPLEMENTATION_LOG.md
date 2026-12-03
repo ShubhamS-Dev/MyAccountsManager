@@ -626,3 +626,15 @@ Validation status:
 - Out of scope and unchanged: the entry form's "already repaid" hint and validation text, the Export page caption ("Entries and repayments"), the CSV `Record` / `Repayment` / `Outstanding (INR)` labels, notification texts, and Settlement detail's "payment record", which the spec gives word for word.
 - Tests: `test/features/khata_entry_details_widget_test.dart` (both directions, open and settled, net hint, signed rows, adjusted subtitle, settlement rows without remove, info card, app-bar icons, delete disabled, Add payment titles, banner, After saving and hidden save label). Updated the existing tests that assert renamed strings.
 - Validation: local `dart format`, `flutter analyze --no-pub` and `flutter test --no-pub` (285 tests) passed. GitHub Actions pending until push.
+
+## MyKhata settle up: code review fixes (2026-12-03)
+
+- Review of the three commits found seven issues; all were confirmed against the code and fixed. Repo conventions checked: `agent.md` (no CLAUDE.md exists), `analysis_options.yaml`, `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`.
+- Adjust off: `planKhataSettlement` now defaults cash to the ceiling (net when adjusting, larger side's total otherwise), and the page shows the ceiling in the total row. The user approved this change to brief 2.2 because the net default left both sides partly open.
+- Equal sides: the switch is hidden and adjusting always applies; Save is disabled whenever the plan changes nothing.
+- Notes: with no cash row the note is stored on the first adjustment row and read back by the settlement streams and the statement.
+- Extra entry: `deleteEntry`, `updateEntry` and `topUpEntry` reject entries with a settlement id ("Undo the settlement first."). Entry details hides Edit and Add more and disables Delete for them.
+- Undo: "Undo the later settlement first." when the extra entry's payments belong to another settlement.
+- Settlement detail: `KhataSettlementLine.dueBeforePaise` / `clearedEntry` come from the payments recorded before the settlement, so "the remaining" wording is fixed at save time.
+- Person Details: "neither entry" only for exactly two open entries, otherwise "none of them".
+- Tests added for each fix; the planner adjust-off test now expects the larger-side default. Local `dart format`, `flutter analyze --no-pub` and `flutter test --no-pub` (292 tests) passed. Android build not run locally.
