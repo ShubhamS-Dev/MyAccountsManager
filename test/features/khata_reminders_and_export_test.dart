@@ -289,6 +289,9 @@ void main() {
           ),
         ]),
       ),
+      khataSettlementsProvider.overrideWith(
+        (ref, id) => Stream.value(const <KhataSettlementSummary>[]),
+      ),
     ];
 
     testWidgets('phone opens Call and WhatsApp', (tester) async {

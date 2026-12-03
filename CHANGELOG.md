@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### MyKhata settle up: Settle up, Settlement detail, Person Details (2026-12-03)
+- New Settle up screen: adjusts what both sides cancel and pays the difference in one step, with a live per-entry preview, an Adjust switch, date eligibility, an extra-amount confirmation and Undo.
+- New Settlement detail screen with the math, both sides, a plain-language note and Undo settlement.
+- Person Details: even-but-open state and warning, all-settled hero, Settle up as the primary action when both sides are open, Add payment (renamed from Record payment), net-based Send reminder, latest settlement card and Entries / Settlements chips.
+- Ledger rows show To get / To give, "₹Z to get" / "₹Z to give", Received in full and Paid in full. The people list shows "Even · not settled" instead of Settled when entries are still open.
+- `confirmAction` takes an optional cancel label. New colour tokens for the settled and even-open heroes and a warning tint.
+
 ### MyKhata settle up: data layer (2026-12-03)
 - Schema version 5 (additive): nullable `khata_repayments.kind`, `khata_repayments.settlement_id` and `khata_entries.settlement_id`, with indexes. No backfill.
 - Added `planKhataSettlement` and `KhataRepository.recordSettlement` / `undoSettlement`: one transaction adjusts the amount both sides cancel and records the remaining net as a cash payment, oldest entries first. Every row shares one settlement id.

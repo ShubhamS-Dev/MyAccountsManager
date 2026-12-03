@@ -7,6 +7,7 @@ import '../../../app/app_theme.dart';
 import '../../../app/app_widgets.dart';
 import '../../../app/privacy_state.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/formatting/date_timestamp.dart';
 import '../../../core/formatting/money_formatter.dart';
 import '../../../core/platform/external_apps.dart';
 import '../../../core/time/today_provider.dart';
@@ -235,16 +236,29 @@ class PersonDetailsPage extends ConsumerWidget {
         .firstOrNull;
     final row = person.valueOrNull;
     final entryItems = entries.valueOrNull ?? const <KhataEntryItem>[];
-    final owedPaise = summary?.receivablePaise ?? 0;
+    final net = summary?.netPaise ?? 0;
     final hasOpen = entryItems.any((item) => !item.isSettled);
-    final reminder = row == null || owedPaise <= 0
+    final settlements =
+        ref.watch(khataSettlementsProvider(personId)).valueOrNull ??
+        const <KhataSettlementSummary>[];
+    final today = ref.watch(todayProvider);
+    // A reminder asks for what they owe you after netting off what you owe.
+    final reminder = row == null || net <= 0
         ? null
         : KhataMessages.reminder(
             name: row.name,
-            owedPaise: owedPaise,
+            owedPaise: net,
             dueDate: KhataMessages.earliestDueDate(entryItems),
-            today: ref.watch(todayProvider),
+            today: today,
           );
+    final receivable = summary?.receivablePaise ?? 0;
+    final payable = summary?.payablePaise ?? 0;
+    final canSettle = receivable > 0 && payable > 0;
+    final latest = summary != null && summary.isSettled
+        ? settlements.firstOrNull
+        : null;
+    String money(int paise) =>
+        hidden ? hiddenAmountMask : MoneyFormatter.formatPaise(paise);
 
     return Scaffold(
       floatingActionButton: row == null
@@ -288,6 +302,40 @@ class PersonDetailsPage extends ConsumerWidget {
               ),
             );
           }
+          final addPayment = hasOpen
+              ? () => context.push('/khata/people/$personId/repay')
+              : null;
+          final secondary = <Widget>[
+            if (canSettle && addPayment != null)
+              OutlinedButton.icon(
+                key: const ValueKey('person-details-record-payment'),
+                onPressed: addPayment,
+                icon: const Icon(Icons.payments_outlined, size: 18),
+                label: const Text('Add payment'),
+              ),
+            if (reminder != null)
+              OutlinedButton.icon(
+                onPressed: () => _sendReminder(context, ref, row, reminder),
+                icon: const Icon(Icons.notifications_active_outlined, size: 18),
+                label: const Text('Send reminder'),
+              ),
+            if (entryItems.isNotEmpty)
+              OutlinedButton.icon(
+                onPressed: () => _shareStatement(context, ref, row, entryItems),
+                icon: const Icon(Icons.ios_share_rounded, size: 18),
+                label: const Text('Statement'),
+              ),
+          ];
+          final settleCaption = hidden
+              ? net == 0
+                    ? 'Clears both sides and marks every open entry Settled.'
+                    : 'Adjusts what you owe each other, then '
+                          '${net < 0 ? 'you pay' : '${row.name} pays you'} the difference.'
+              : net == 0
+              ? 'Clears ${money(receivable)} against ${money(payable)} and '
+                    'marks ${summary!.openEntries == 2 ? 'both entries' : 'all ${summary.openEntries} entries'} Settled.'
+              : 'Adjusts ${money(receivable < payable ? receivable : payable)} each way, then '
+                    '${net < 0 ? 'you pay' : '${row.name} pays you'} the ${money(net.abs())} difference.';
           return ListView(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.md,
@@ -304,6 +352,27 @@ class PersonDetailsPage extends ConsumerWidget {
                     ? null
                     : () => _showContact(context, ref, row, reminder),
               ),
+              if (summary != null && summary.isEvenButOpen) ...[
+                const SizedBox(height: AppSpacing.sm + 4),
+                KhataInfoCard(
+                  key: const ValueKey('person-details-even-open'),
+                  color: AppColors.warning,
+                  textColor: scheme.warningText,
+                  icon: Icons.error_outline_rounded,
+                  title: '${summary.openEntries} entries are still open',
+                  text:
+                      'Each side cancels out, but neither entry is cleared '
+                      'until you settle up.',
+                ),
+              ],
+              if (latest != null) ...[
+                const SizedBox(height: AppSpacing.sm + 4),
+                _LatestSettlementCard(
+                  settlement: latest,
+                  today: today,
+                  hidden: hidden,
+                ),
+              ],
               const SizedBox(height: AppSpacing.md),
               Row(
                 children: [
@@ -332,103 +401,327 @@ class PersonDetailsPage extends ConsumerWidget {
                   ),
                 ],
               ),
-              if (hasOpen) ...[
+              if (canSettle) ...[
+                const SizedBox(height: AppSpacing.sm),
+                PrimaryButton(
+                  key: const ValueKey('person-details-settle-up'),
+                  label: net == 0
+                      ? 'Settle up · nothing to pay'
+                      : hidden
+                      ? 'Settle up'
+                      : 'Settle up ${money(net.abs())}',
+                  icon: Icons.swap_horiz_rounded,
+                  gradient: AppColors.heroGradient,
+                  onPressed: () =>
+                      context.push('/khata/people/$personId/settle'),
+                ),
+                Text(
+                  settleCaption,
+                  textAlign: TextAlign.center,
+                  semanticsLabel: maskedAmountSemantics(settleCaption),
+                  style: AppTypography.metadata.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ] else if (addPayment != null) ...[
                 const SizedBox(height: AppSpacing.sm),
                 PrimaryButton(
                   key: const ValueKey('person-details-record-payment'),
-                  label: 'Record payment',
+                  label: 'Add payment',
                   icon: Icons.payments_outlined,
                   gradient: AppColors.heroGradient,
-                  onPressed: () =>
-                      context.push('/khata/people/$personId/repay'),
+                  onPressed: addPayment,
                 ),
               ],
-              if (reminder != null || entryItems.isNotEmpty) ...[
+              // Two outlined actions per row.
+              for (var i = 0; i < secondary.length; i += 2) ...[
                 const SizedBox(height: AppSpacing.sm),
                 Row(
                   children: [
-                    if (reminder != null)
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () =>
-                              _sendReminder(context, ref, row, reminder),
-                          icon: const Icon(
-                            Icons.notifications_active_outlined,
-                            size: 18,
-                          ),
-                          label: const Text('Send reminder'),
-                        ),
-                      ),
-                    if (reminder != null && entryItems.isNotEmpty)
+                    Expanded(child: secondary[i]),
+                    if (i + 1 < secondary.length) ...[
                       const SizedBox(width: AppSpacing.sm),
-                    if (entryItems.isNotEmpty)
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () =>
-                              _shareStatement(context, ref, row, entryItems),
-                          icon: const Icon(Icons.ios_share_rounded, size: 18),
-                          label: const Text('Statement'),
-                        ),
-                      ),
+                      Expanded(child: secondary[i + 1]),
+                    ],
                   ],
                 ),
               ],
               const SizedBox(height: AppSpacing.lg),
-              const SectionHeader(title: 'Ledger'),
-              const SizedBox(height: AppSpacing.sm),
-              entries.when(
-                loading: () =>
-                    const SkeletonList(rows: 3, padding: EdgeInsets.zero),
-                error: (error, stack) => ScreenErrorState(
-                  message: 'Entries could not be loaded.',
-                  onRetry: () => ref.invalidate(khataEntriesProvider(personId)),
-                ),
-                data: (items) {
-                  if (items.isEmpty) {
-                    return AppCard(
-                      child: EmptyState(
-                        title: 'No entries yet',
-                        message:
-                            'Record money you gave to or got from ${row.name}.',
-                        icon: Icons.receipt_long_outlined,
-                      ),
-                    );
-                  }
-                  final open = items.where((item) => !item.isSettled).toList();
-                  final settled = items
-                      .where((item) => item.isSettled)
-                      .toList();
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (open.isNotEmpty)
-                        _EntryGroup(items: open, hidden: hidden),
-                      if (settled.isNotEmpty) ...[
-                        if (open.isNotEmpty)
-                          const SizedBox(height: AppSpacing.md),
-                        Padding(
-                          padding: const EdgeInsets.only(
-                            left: AppSpacing.xs,
-                            bottom: AppSpacing.sm,
-                          ),
-                          child: Text(
-                            'SETTLED',
-                            style: AppTypography.metadata.copyWith(
-                              color: scheme.onSurfaceVariant,
-                              letterSpacing: 1,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        _EntryGroup(items: settled, hidden: hidden),
-                      ],
-                    ],
-                  );
-                },
+              _LedgerSection(
+                personId: personId,
+                personName: row.name,
+                entries: entries,
+                settlements: settlements,
+                hidden: hidden,
               ),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Entries, or the settlements list when the Settlements chip is picked.
+class _LedgerSection extends ConsumerStatefulWidget {
+  const _LedgerSection({
+    required this.personId,
+    required this.personName,
+    required this.entries,
+    required this.settlements,
+    required this.hidden,
+  });
+
+  final String personId;
+  final String personName;
+  final AsyncValue<List<KhataEntryItem>> entries;
+  final List<KhataSettlementSummary> settlements;
+  final bool hidden;
+
+  @override
+  ConsumerState<_LedgerSection> createState() => _LedgerSectionState();
+}
+
+class _LedgerSectionState extends ConsumerState<_LedgerSection> {
+  bool _showSettlements = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final settlements = widget.settlements;
+    final showSettlements = _showSettlements && settlements.isNotEmpty;
+    final hidden = widget.hidden;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (settlements.isEmpty)
+          const SectionHeader(title: 'Ledger')
+        else
+          Wrap(
+            spacing: AppSpacing.sm,
+            children: [
+              CategoryChip(
+                key: const ValueKey('person-details-entries-chip'),
+                label: 'Entries',
+                icon: Icons.receipt_long_outlined,
+                selected: !showSettlements,
+                onTap: () => setState(() => _showSettlements = false),
+              ),
+              CategoryChip(
+                key: const ValueKey('person-details-settlements-chip'),
+                label: 'Settlements · ${settlements.length}',
+                icon: Icons.swap_horiz_rounded,
+                selected: showSettlements,
+                onTap: () => setState(() => _showSettlements = true),
+              ),
+            ],
+          ),
+        const SizedBox(height: AppSpacing.sm),
+        if (showSettlements)
+          AppCard(
+            key: const ValueKey('person-details-settlements'),
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (final (index, settlement) in settlements.indexed) ...[
+                  if (index > 0) const Divider(height: 1, indent: 68),
+                  _SettlementTile(settlement: settlement, hidden: hidden),
+                ],
+              ],
+            ),
+          )
+        else
+          widget.entries.when(
+            loading: () =>
+                const SkeletonList(rows: 3, padding: EdgeInsets.zero),
+            error: (error, stack) => ScreenErrorState(
+              message: 'Entries could not be loaded.',
+              onRetry: () =>
+                  ref.invalidate(khataEntriesProvider(widget.personId)),
+            ),
+            data: (items) {
+              if (items.isEmpty) {
+                return AppCard(
+                  child: EmptyState(
+                    title: 'No entries yet',
+                    message:
+                        'Record money you gave to or got from ${widget.personName}.',
+                    icon: Icons.receipt_long_outlined,
+                  ),
+                );
+              }
+              final open = items.where((item) => !item.isSettled).toList();
+              final settled = items.where((item) => item.isSettled).toList();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (open.isNotEmpty) _EntryGroup(items: open, hidden: hidden),
+                  if (settled.isNotEmpty) ...[
+                    if (open.isNotEmpty) const SizedBox(height: AppSpacing.md),
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        left: AppSpacing.xs,
+                        bottom: AppSpacing.sm,
+                      ),
+                      child: Text(
+                        'SETTLED',
+                        style: AppTypography.metadata.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          letterSpacing: 1,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    _EntryGroup(items: settled, hidden: hidden),
+                  ],
+                ],
+              );
+            },
+          ),
+      ],
+    );
+  }
+}
+
+/// "Paid ₹400 · ₹600 adjusted · 3 entries" style summary parts.
+String _settlementParts(
+  KhataSettlementSummary settlement,
+  bool hidden, {
+  bool adjustedFirst = false,
+}) {
+  String money(int paise) =>
+      hidden ? hiddenAmountMask : MoneyFormatter.formatPaise(paise);
+  final cash = settlement.cashPaise > 0
+      ? '${settlement.cashDirection == khataLent ? 'Received' : 'Paid'} ${money(settlement.cashPaise)}'
+      : null;
+  final adjusted = settlement.adjustedPaise > 0
+      ? adjustedFirst
+            ? 'Adjusted ${money(settlement.adjustedPaise)}'
+            : '${money(settlement.adjustedPaise)} adjusted'
+      : null;
+  final count = settlement.entryCount == 1
+      ? '1 entry'
+      : '${settlement.entryCount} entries';
+  return [
+    ...adjustedFirst ? [adjusted, cash] : [cash, adjusted],
+    count,
+  ].nonNulls.join(' · ');
+}
+
+class _LatestSettlementCard extends StatelessWidget {
+  const _LatestSettlementCard({
+    required this.settlement,
+    required this.today,
+    required this.hidden,
+  });
+
+  final KhataSettlementSummary settlement;
+  final int today;
+  final bool hidden;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final date = DateOnly.format(settlement.date);
+    final subtitle = _settlementParts(settlement, hidden);
+    return AppCard(
+      key: const ValueKey('person-details-latest-settlement'),
+      padding: const EdgeInsets.all(AppSpacing.sm + 4),
+      onTap: () =>
+          context.push('/khata/settlements/${settlement.settlementId}'),
+      child: Row(
+        children: [
+          const IconBadge(
+            icon: Icons.swap_horiz_rounded,
+            color: AppColors.primary,
+            size: 36,
+            iconSize: 18,
+          ),
+          const SizedBox(width: AppSpacing.sm + 4),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  settlement.date == today
+                      ? 'Settled today'
+                      : 'Last settlement · ${date.substring(0, date.length - 5)}',
+                  style: AppTypography.fieldValue.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  semanticsLabel: maskedAmountSemantics(subtitle),
+                  style: AppTypography.metadata.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            'Details',
+            style: AppTypography.button.copyWith(color: scheme.primary),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SettlementTile extends StatelessWidget {
+  const _SettlementTile({required this.settlement, required this.hidden});
+
+  final KhataSettlementSummary settlement;
+  final bool hidden;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final subtitle = _settlementParts(settlement, hidden, adjustedFirst: true);
+    return MergeSemantics(
+      child: InkWell(
+        onTap: () =>
+            context.push('/khata/settlements/${settlement.settlementId}'),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm + 4,
+          ),
+          child: Row(
+            children: [
+              const IconBadge(
+                icon: Icons.swap_horiz_rounded,
+                color: AppColors.primary,
+                size: 40,
+                iconSize: 19,
+              ),
+              const SizedBox(width: AppSpacing.sm + 4),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Settled ${DateOnly.format(settlement.date)}',
+                      style: AppTypography.fieldValue.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      semanticsLabel: maskedAmountSemantics(subtitle),
+                      style: AppTypography.metadata.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -452,13 +745,20 @@ class _PersonHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final net = summary?.netPaise ?? 0;
+    final evenOpen = summary?.isEvenButOpen ?? false;
+    final allSettled = net == 0 && !evenOpen;
     final base = personColor(person);
     // Light person colours get dark text and a lighter gradient so both ends
     // keep AA contrast; dark ones keep white text on a darker gradient.
-    final fg = readableOn(base);
+    // Even-but-open and all-settled use fixed dark gradients with white text.
+    final fg = net == 0 ? Colors.white : readableOn(base);
     final light = fg != Colors.white;
     return GradientCard(
-      colors: light
+      colors: allSettled
+          ? AppColors.settledGradient
+          : evenOpen
+          ? AppColors.evenOpenGradient
+          : light
           ? [base, Color.lerp(base, Colors.white, .15)!]
           : [Color.lerp(base, Colors.black, .18)!, base],
       padding: const EdgeInsets.all(AppSpacing.md + 4),
@@ -530,17 +830,31 @@ class _PersonHero extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          Text(
-            net == 0
-                ? 'ALL SETTLED'
-                : net > 0
-                ? "YOU'LL GET"
-                : "YOU'LL GIVE",
-            style: AppTypography.metadata.copyWith(
-              color: fg.withValues(alpha: .9),
-              letterSpacing: 1,
-              fontWeight: FontWeight.w800,
-            ),
+          Row(
+            children: [
+              if (allSettled) ...[
+                Icon(
+                  Icons.check_rounded,
+                  size: 14,
+                  color: fg.withValues(alpha: .9),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+              ],
+              Text(
+                allSettled
+                    ? 'ALL SETTLED'
+                    : evenOpen
+                    ? 'EVEN · NOT SETTLED YET'
+                    : net > 0
+                    ? "YOU'LL GET"
+                    : "YOU'LL GIVE",
+                style: AppTypography.metadata.copyWith(
+                  color: fg.withValues(alpha: .9),
+                  letterSpacing: 1,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: AppSpacing.xs),
           AmountText(

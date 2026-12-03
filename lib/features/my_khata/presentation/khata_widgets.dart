@@ -16,6 +16,18 @@ Color khataDirectionColor(BuildContext context, String direction) {
 String khataDirectionLabel(String direction) =>
     direction == khataLent ? 'You gave' : 'You got';
 
+/// An entry's note, or "You gave" / "You got" when it has none.
+String khataEntryLabel(KhataEntryItem item) =>
+    item.entry.note?.isNotEmpty == true
+    ? item.entry.note!
+    : khataDirectionLabel(item.entry.direction);
+
+/// "₹Z to get" / "₹Z to give" for what is still open on an entry.
+String khataOpenLabel(KhataEntryItem item, {required bool hidden}) {
+  final side = item.isLent ? 'to get' : 'to give';
+  return '${hidden ? hiddenAmountMask : MoneyFormatter.formatPaise(item.outstandingPaise)} $side';
+}
+
 IconData khataDirectionIcon(String direction) => direction == khataLent
     ? Icons.north_east_rounded
     : Icons.south_west_rounded;
@@ -93,15 +105,25 @@ class NetPositionLabel extends StatelessWidget {
     required this.hidden,
     super.key,
     this.alignEnd = true,
+    this.evenButOpen = false,
   });
 
   final int netPaise;
   final bool hidden;
   final bool alignEnd;
 
+  /// Net is zero but entries are still open: not settled yet.
+  final bool evenButOpen;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    if (netPaise == 0 && evenButOpen) {
+      return StatusPill(
+        label: 'Even · not settled',
+        color: scheme.onSurfaceVariant,
+      );
+    }
     if (netPaise == 0) {
       return StatusPill(label: 'Settled', color: scheme.onSurfaceVariant);
     }
@@ -134,17 +156,29 @@ class StatusPill extends StatelessWidget {
     required this.color,
     super.key,
     this.icon,
+    this.fill,
   });
+
+  /// "Adjusted": primary tint with dark-indigo text.
+  factory StatusPill.adjusted(BuildContext context, {Key? key}) => StatusPill(
+    key: key,
+    label: 'Adjusted',
+    color: Theme.of(context).colorScheme.onPrimaryContainer,
+    fill: AppColors.primary.withValues(alpha: .13),
+  );
 
   final String label;
   final Color color;
   final IconData? icon;
 
+  /// Background; defaults to [color] at 13%.
+  final Color? fill;
+
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
     decoration: BoxDecoration(
-      color: color.withValues(alpha: .13),
+      color: fill ?? color.withValues(alpha: .13),
       borderRadius: BorderRadius.circular(AppRadius.pill),
     ),
     child: Row(
@@ -154,11 +188,15 @@ class StatusPill extends StatelessWidget {
           Icon(icon, size: 12, color: color),
           const SizedBox(width: 3),
         ],
-        Text(
-          label,
-          style: AppTypography.metadata.copyWith(
-            color: color,
-            fontWeight: FontWeight.w700,
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.metadata.copyWith(
+              color: color,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
       ],
@@ -303,9 +341,10 @@ class KhataEntryTile extends StatelessWidget {
                     const SizedBox(height: 3),
                     if (item.isSettled)
                       StatusPill(
-                        label: 'Settled',
+                        label: item.isLent
+                            ? 'Received in full'
+                            : 'Paid in full',
                         color: scheme.onSurfaceVariant,
-                        icon: Icons.check_rounded,
                       )
                     else if (overdue)
                       StatusPill(
@@ -314,14 +353,20 @@ class KhataEntryTile extends StatelessWidget {
                         icon: Icons.schedule_rounded,
                       )
                     else if (item.repaidPaise > 0)
-                      Text(
-                        hidden
-                            ? 'Due $hiddenAmountMask'
-                            : '${MoneyFormatter.formatPaise(item.outstandingPaise)} left',
-                        semanticsLabel: hidden ? 'Due amount hidden' : null,
-                        style: AppTypography.metadata.copyWith(
-                          color: scheme.onSurfaceVariant,
+                      Semantics(
+                        label: maskedAmountSemantics(
+                          khataOpenLabel(item, hidden: hidden),
                         ),
+                        excludeSemantics: hidden,
+                        child: StatusPill(
+                          label: khataOpenLabel(item, hidden: hidden),
+                          color: color,
+                        ),
+                      )
+                    else
+                      StatusPill(
+                        label: item.isLent ? 'To get' : 'To give',
+                        color: color,
                       ),
                   ],
                 ),
@@ -330,6 +375,89 @@ class KhataEntryTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Tinted note card used across MyKhata: an icon, a title and/or text, and
+/// an optional trailing link.
+class KhataInfoCard extends StatelessWidget {
+  const KhataInfoCard({
+    required this.color,
+    required this.icon,
+    super.key,
+    this.title,
+    this.text,
+    this.textColor,
+    this.actionLabel,
+    this.onTap,
+  });
+
+  /// Tint; the fill is this colour at 13%.
+  final Color color;
+  final IconData icon;
+  final String? title;
+  final String? text;
+
+  /// Text colour; defaults to [color].
+  final Color? textColor;
+  final String? actionLabel;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = textColor ?? color;
+    final content = Padding(
+      padding: const EdgeInsets.all(AppSpacing.sm + 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20, color: foreground),
+          const SizedBox(width: AppSpacing.sm + 2),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (title != null)
+                  Text(
+                    title!,
+                    semanticsLabel: maskedAmountSemantics(title!),
+                    style: AppTypography.supporting.copyWith(
+                      color: foreground,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                if (text != null)
+                  Text(
+                    text!,
+                    semanticsLabel: maskedAmountSemantics(text!),
+                    style: AppTypography.supporting.copyWith(color: foreground),
+                  ),
+              ],
+            ),
+          ),
+          if (actionLabel != null) ...[
+            const SizedBox(width: AppSpacing.sm),
+            Text(
+              actionLabel!,
+              style: AppTypography.button.copyWith(
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+    return Material(
+      color: color.withValues(alpha: .13),
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: onTap == null
+          ? content
+          : InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              child: content,
+            ),
     );
   }
 }

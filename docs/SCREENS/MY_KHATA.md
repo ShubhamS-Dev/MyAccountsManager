@@ -16,15 +16,37 @@ Independent lending and borrowing ledger. Nothing on these screens reads or chan
 
 ## MyKhata tab
 - Hero: net position (signed), You'll get and You'll give totals, shared amount privacy toggle.
-- People list with avatar initials, open/settled summary and net label. Search by name or phone; All / Open / Settled filter.
+- People list with avatar initials, open/settled summary and net label. A person whose sides cancel out but still has open entries shows the neutral pill "Even · not settled", never "Settled". Search by name or phone; All / Open / Settled filter.
 - Empty state with Add person; no-results state with Show everyone.
 - The shell FAB on this tab opens Add Khata Entry (tooltip "Add khata entry").
 
 ## Person Details (`/khata/people/:id`)
-- Coloured hero with net position and, when both directions exist, the split.
-- "You gave" and "You got" actions open Add Khata Entry pre-filled.
-- Ledger grouped into open and settled entries, with repayment progress and Overdue pills.
+- Hero label: YOU'LL GET (net > 0), YOU'LL GIVE (net < 0), ALL SETTLED with a check on the dark emerald gradient (net 0, nothing open), or EVEN · NOT SETTLED YET on the warm gradient (net 0, entries open). "Owes you ₹X · You owe ₹Y" shows whenever both sides are open.
+- Even but open: a warning card under the hero, "N entries are still open. Each side cancels out, but neither entry is cleared until you settle up."
+- Fully settled with at least one settlement: a card "Settled today" (or "Last settlement · DD MMM") with "Paid ₹400 · ₹600 adjusted · 3 entries" and a Details link to the latest settlement.
+- "You gave" and "You got" tiles open Add Khata Entry pre-filled.
+- Both sides open: primary "Settle up ₹400" (or "Settle up · nothing to pay" at net 0) with a caption such as "Adjusts ₹600 each way, then you pay the ₹400 difference." Add payment and Statement are outlined below it. Only one side open: Add payment is the primary button and there is no Settle up.
+- Send reminder shows only when they owe you on the net, and the message uses the net amount.
+- Ledger grouped into open and settled entries. Open rows show "To get" / "To give", or "₹Z to get" / "₹Z to give" once part-paid; Overdue keeps its pill. Settled rows show "Received in full" (you gave) or "Paid in full" (you got).
+- With at least one settlement the Ledger heading becomes two chips, Entries (default) and "Settlements · N". Settlements lists "Settled DD MMM YYYY" rows with "Adjusted ₹600 · Paid ₹400 · 3 entries" (Received when they paid); a row opens Settlement detail.
 - Menu: Edit person; Remove person (enabled only when there are no entries).
+
+## Settle up (`/khata/people/:id/settle`)
+- Clears both directions with one person in one step. The amount both sides cancel (the smaller side) is Adjusted, oldest entries first on each side; the difference is paid in cash against the larger side, oldest first.
+- Math card: "<Name> owes you · to get", "You owe <Name> · to give", then "You pay <Name>", "<Name> pays you" or "Nothing to pay" with the net.
+- When both sides are open, a switch (on by default) "Adjust the ₹X <Name> owes you" or "Adjust the ₹X you owe <Name>". Off: cash only, against the larger side.
+- "What happens to each entry" previews every affected entry: "You got · ₹600 adjusted + ₹400 paid" and a Settled or "₹Z to give" / "₹Z to get" pill. It updates live with the amount, the switch and the date.
+- Amount "You pay now" / "<Name> pays you now", prefilled with the net and hidden when the net is 0. Date "Paid on" / "Received on" (oldest open entry to today); only entries dated on or before it count, with an "As of <date>" caption when it is not today. Optional note.
+- Sticky caption: "After saving, <Name>'s balance is ₹0 and 3 entries are marked Settled. You can undo it." Button: "Settle ₹400 · Paid to <Name>", "Settle ₹300 · Received from <Name>" or "Settle up · nothing to pay".
+- More than the net: a dialog "More than you owe" (or "More than <Name> owes you") explains the extra becomes a new entry in the other direction, with "Back to edit" and "Settle with new entry of ₹100".
+- On save: SnackBar "Settled with <Name> · ₹400 paid" (or received, or no amount when hidden or nothing was paid; "Settled, extra saved as a new entry" with an extra) and Undo.
+- Nothing open: "Nothing to settle".
+
+## Settlement detail (`/khata/settlements/:id`)
+- Top card: date and cash note, "<Name> owed you · N entries", "You owed <Name> · N entries", and "Paid to <Name>" / "Received from <Name>" / "Nothing to pay".
+- One group per side, "<Name> owed you · ₹600 adjusted" and "You owed <Name> · ₹1,000 cleared". Rows show the entry, how it was cleared and an Adjusted, Settled or still-open pill, and open Entry details. An extra entry is listed under "Extra entry".
+- An info note in plain words, for example "The ₹600 Test owed you was cancelled against ₹600 of the ₹1,000 you owed on “Teshto”. You paid the remaining ₹400."
+- "Undo settlement" (confirmation) removes every row of the settlement and the extra entry. It is refused, with the reason shown, only when the extra entry already has payments. Missing id: "Settlement not found".
 
 ## Add/Edit Person (`/khata/people/new`, `/khata/people/:id/edit`)
 Name (required), phone, note, colour, with a live avatar preview.

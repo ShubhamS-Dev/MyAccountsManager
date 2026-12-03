@@ -6,6 +6,8 @@ This document describes the shared UI foundation used by Home and feature screen
 - Primary indigo: `AppColors.primary` (#4F46E5); violet: `AppColors.violet` (#7C3AED).
 - Semantic income/success: `AppColors.positive` (emerald); expense/error: `AppColors.negative` (rose).
 - Hero gradient: `AppColors.heroGradient` (primary to violet).
+- MyKhata person hero states: `AppColors.settledGradient` (dark emerald #065F46 to #047857, all settled) and `AppColors.evenOpenGradient` (#7C2D12 to #C2410C, even but not settled). White text on both.
+- Warning: `AppColors.warning` (amber) for fills at 13%; text uses `colorScheme.warningText` (#92400E in light, amber in dark).
 - Account fallback gradients: `AppColors.accountGradients`. Account-specific `colorValue` may supply the card base color.
 - Theme surfaces, foregrounds, outlines, and containers must come from `Theme.of(context).colorScheme`.
 
@@ -90,7 +92,8 @@ Added 2026-11-11 for the forms and screens outside Add Transaction. Reuse these 
 - `AppSegmentedControl<T>`: animated pill selector (180ms). Each `SegmentOption` can carry a semantic colour, for example emerald for Increase/You gave and rose for Decrease/You got.
 - `DateShortcutField`: Today / Yesterday / Pick date with the shared `dateLabel` (Today or DD MMM YYYY). It supports a `firstDate` floor.
 - `AmountFormField`: rupee field with live Indian grouping via `IndianAmountInputFormatter`, 16px amount typography and optional signed input. `parseAmountPaise` converts to integer paise.
-- `IconBadge`, `StatusPill` (MyKhata), `ColorChoiceRow` (`AppColors.pickerPalette`), `ActionSheetTile` + `showActionSheet`, `confirmAction`, `FormErrorBanner`, `StickyActionBar`, `ScreenErrorState`, `SkeletonList`.
+- `confirmAction` takes an optional `cancelLabel` (default `Cancel`), for example `Back to edit`.
+- `IconBadge`, `StatusPill` (MyKhata; optional `fill`, and `StatusPill.adjusted` for the Adjusted pill: primary at 13% with `onPrimaryContainer` text; labels ellipsize instead of overflowing), `KhataInfoCard` (MyKhata tinted note card with optional title, text and trailing link), `ColorChoiceRow` (`AppColors.pickerPalette`), `ActionSheetTile` + `showActionSheet`, `confirmAction`, `FormErrorBanner`, `StickyActionBar`, `ScreenErrorState`, `SkeletonList`.
 - `IndianAmountInputFormatter` now lives in `lib/core/formatting/` and is shared with Add Transaction; Add Transaction's behaviour is unchanged.
 - Save actions on full-screen forms sit in a `StickyActionBar` and opt into the hero gradient.
 
