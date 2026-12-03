@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### MyKhata settle up: data layer (2026-12-03)
+- Schema version 5 (additive): nullable `khata_repayments.kind`, `khata_repayments.settlement_id` and `khata_entries.settlement_id`, with indexes. No backfill.
+- Added `planKhataSettlement` and `KhataRepository.recordSettlement` / `undoSettlement`: one transaction adjusts the amount both sides cancel and records the remaining net as a cash payment, oldest entries first. Every row shares one settlement id.
+- Added settlement list and detail streams and providers, `KhataPersonSummary.isEvenButOpen`, and guards so settlement rows are undone together, never one by one.
+- CSV export marks adjustment rows `Adjusted`. Statements show cash lines as "Received ₹X from <Name>" / "Paid ₹X to <Name>" and each settlement as one block.
+- Fixed two date-dependent History widget tests that failed in the first days of a month (test-only change).
+
 ### History — day-card refresh (2026-11-28)
 - Bumped the app version to 1.2.0 (build 3); the About App label matches `pubspec.yaml`.
 - Reworked History into one AppCard per day with inline, non-sticky Today / Yesterday / DD MMM YYYY headings and signed day-net amounts.

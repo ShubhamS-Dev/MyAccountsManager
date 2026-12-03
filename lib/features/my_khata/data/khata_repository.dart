@@ -7,6 +7,10 @@ import '../../../core/formatting/date_timestamp.dart';
 const khataLent = 'lent';
 const khataBorrowed = 'borrowed';
 
+/// [KhataRepaymentRow.kind] values. Null in older rows means cash.
+const khataCashKind = 'cash';
+const khataAdjustmentKind = 'adjustment';
+
 /// Largest amount accepted by money inputs: 12 whole-rupee digits.
 const khataMaxAmountPaise = 99999999999999;
 
@@ -34,6 +38,9 @@ class KhataPersonSummary {
   /// Positive: you will get money. Negative: you will give money.
   int get netPaise => receivablePaise - payablePaise;
   bool get isSettled => openEntries == 0;
+
+  /// Both sides cancel out but entries are still open: not settled yet.
+  bool get isEvenButOpen => netPaise == 0 && !isSettled;
 }
 
 class KhataEntryItem {
@@ -161,6 +168,318 @@ class KhataPaymentResult {
 
 String khataOppositeDirection(String direction) =>
     direction == khataLent ? khataBorrowed : khataLent;
+
+/// What one settlement does to one entry.
+class KhataSettlementAllocation {
+  const KhataSettlementAllocation({
+    required this.item,
+    required this.adjustedPaise,
+    required this.cashPaise,
+  });
+
+  final KhataEntryItem item;
+
+  /// Cancelled against entries in the other direction.
+  final int adjustedPaise;
+
+  /// Paid or received in cash.
+  final int cashPaise;
+
+  int get appliedPaise => adjustedPaise + cashPaise;
+
+  /// Still due on the entry after the settlement.
+  int get remainingPaise => item.outstandingPaise - appliedPaise;
+  bool get settles => remainingPaise <= 0;
+}
+
+/// How one settlement splits across a person's open entries in both
+/// directions. See [planKhataSettlement].
+class KhataSettlementPlan {
+  const KhataSettlementPlan({
+    required this.receivable,
+    required this.payable,
+    required this.receivablePaise,
+    required this.payablePaise,
+    required this.adjustPaise,
+    required this.cashPaise,
+    required this.excessPaise,
+    required this.direction,
+    required this.openCount,
+  });
+
+  /// Allocations on entries this person owes you, oldest first. Every
+  /// eligible entry is listed, including ones the settlement does not touch.
+  final List<KhataSettlementAllocation> receivable;
+
+  /// Allocations on entries you owe this person, oldest first.
+  final List<KhataSettlementAllocation> payable;
+
+  /// Outstanding totals of the eligible entries on each side.
+  final int receivablePaise;
+  final int payablePaise;
+
+  /// Amount cancelled on each side.
+  final int adjustPaise;
+
+  /// Cash applied to entries, excluding [excessPaise].
+  final int cashPaise;
+
+  /// Cash above what is due; booked as a new entry in the opposite direction.
+  final int excessPaise;
+
+  /// Side the cash settles: `borrowed` (you pay), `lent` (they pay), or null
+  /// when both sides are equal.
+  final String? direction;
+
+  /// Every open entry passed in, including ones dated after the payment.
+  final int openCount;
+
+  /// Difference between the two sides, always positive or zero.
+  int get netPaise => (receivablePaise - payablePaise).abs();
+
+  /// Most cash the entries can take before the rest becomes [excessPaise].
+  int get ceilingPaise => adjustPaise > 0
+      ? netPaise
+      : direction == khataLent
+      ? receivablePaise
+      : direction == khataBorrowed
+      ? payablePaise
+      : 0;
+
+  List<KhataSettlementAllocation> get allocations => [
+    ...receivable,
+    ...payable,
+  ];
+
+  /// Entries the settlement changes.
+  List<KhataSettlementAllocation> get affected => [
+    for (final allocation in allocations)
+      if (allocation.appliedPaise > 0) allocation,
+  ];
+
+  int get settledCount =>
+      affected.where((allocation) => allocation.settles).length;
+
+  /// True when no open entry is left after the settlement.
+  bool get settlesAll => settledCount == openCount;
+
+  /// Net still open after the settlement. Positive: they owe you.
+  int get remainingNetPaise {
+    var net = 0;
+    for (final allocation in receivable) {
+      net += allocation.remainingPaise;
+    }
+    for (final allocation in payable) {
+      net -= allocation.remainingPaise;
+    }
+    return net;
+  }
+}
+
+/// Plans a settlement: when [adjust] is set, the smaller side total is
+/// cancelled against the other side, oldest entries first on both sides;
+/// [cashPaise] (default: the net) then settles the larger side oldest first.
+/// Only open entries dated on or before [paymentDate] are eligible.
+KhataSettlementPlan planKhataSettlement({
+  required List<KhataEntryItem> entries,
+  required int paymentDate,
+  int? cashPaise,
+  bool adjust = true,
+}) {
+  int byAge(KhataEntryItem a, KhataEntryItem b) {
+    final byDate = a.entry.entryDate.compareTo(b.entry.entryDate);
+    return byDate != 0
+        ? byDate
+        : a.entry.createdAt.compareTo(b.entry.createdAt);
+  }
+
+  final open = entries.where((item) => !item.isSettled).toList();
+  final eligible =
+      open.where((item) => item.entry.entryDate <= paymentDate).toList()
+        ..sort(byAge);
+  final receivableItems = eligible.where((item) => item.isLent).toList();
+  final payableItems = eligible.where((item) => !item.isLent).toList();
+  int total(List<KhataEntryItem> items) =>
+      items.fold(0, (sum, item) => sum + item.outstandingPaise);
+  final receivablePaise = total(receivableItems);
+  final payablePaise = total(payableItems);
+  final adjustPaise = adjust
+      ? (receivablePaise < payablePaise ? receivablePaise : payablePaise)
+      : 0;
+  final direction = receivablePaise == payablePaise
+      ? null
+      : payablePaise > receivablePaise
+      ? khataBorrowed
+      : khataLent;
+  final net = (receivablePaise - payablePaise).abs();
+  final cash = cashPaise ?? (direction == null ? 0 : net);
+
+  List<int> spread(List<KhataEntryItem> items, int amount, [List<int>? used]) {
+    var remaining = amount;
+    return [
+      for (final (index, item) in items.indexed)
+        () {
+          final room = item.outstandingPaise - (used?[index] ?? 0);
+          final applied = remaining < room ? remaining : room;
+          remaining -= applied;
+          return applied;
+        }(),
+    ];
+  }
+
+  final receivableAdjusted = spread(receivableItems, adjustPaise);
+  final payableAdjusted = spread(payableItems, adjustPaise);
+  final ceiling = adjust
+      ? net
+      : direction == khataLent
+      ? receivablePaise
+      : direction == khataBorrowed
+      ? payablePaise
+      : 0;
+  final applied = cash < ceiling ? cash : ceiling;
+  final excess = cash - applied;
+  final receivableCash = direction == khataLent
+      ? spread(receivableItems, applied, receivableAdjusted)
+      : List.filled(receivableItems.length, 0);
+  final payableCash = direction == khataBorrowed
+      ? spread(payableItems, applied, payableAdjusted)
+      : List.filled(payableItems.length, 0);
+
+  List<KhataSettlementAllocation> zip(
+    List<KhataEntryItem> items,
+    List<int> adjusted,
+    List<int> paid,
+  ) => [
+    for (final (index, item) in items.indexed)
+      KhataSettlementAllocation(
+        item: item,
+        adjustedPaise: adjusted[index],
+        cashPaise: paid[index],
+      ),
+  ];
+
+  return KhataSettlementPlan(
+    receivable: zip(receivableItems, receivableAdjusted, receivableCash),
+    payable: zip(payableItems, payableAdjusted, payableCash),
+    receivablePaise: receivablePaise,
+    payablePaise: payablePaise,
+    adjustPaise: adjustPaise,
+    cashPaise: applied,
+    excessPaise: excess,
+    direction: direction,
+    openCount: open.length,
+  );
+}
+
+/// Rows written by one settlement. Undo with
+/// [KhataRepository.undoSettlement].
+class KhataSettlementResult {
+  const KhataSettlementResult({
+    required this.settlementId,
+    required this.repaymentIds,
+    required this.settledCount,
+    required this.adjustedPaise,
+    required this.cashPaise,
+    required this.direction,
+    this.excessEntryId,
+    this.excessPaise = 0,
+  });
+
+  final String settlementId;
+  final List<String> repaymentIds;
+  final int settledCount;
+
+  /// Amount cancelled on each side.
+  final int adjustedPaise;
+
+  /// Cash applied to entries, excluding [excessPaise].
+  final int cashPaise;
+
+  /// Side the cash settled (`borrowed`: you paid), or null for no cash.
+  final String? direction;
+  final String? excessEntryId;
+  final int excessPaise;
+}
+
+/// One entry's part in a saved settlement.
+class KhataSettlementLine {
+  const KhataSettlementLine({
+    required this.item,
+    required this.adjustedPaise,
+    required this.cashPaise,
+  });
+
+  final KhataEntryItem item;
+  final int adjustedPaise;
+  final int cashPaise;
+
+  int get appliedPaise => adjustedPaise + cashPaise;
+}
+
+/// A saved settlement as listed on Person Details.
+class KhataSettlementSummary {
+  const KhataSettlementSummary({
+    required this.settlementId,
+    required this.personId,
+    required this.personName,
+    required this.date,
+    required this.createdAt,
+    required this.adjustedPaise,
+    required this.cashPaise,
+    required this.cashDirection,
+    required this.entryCount,
+    required this.excessPaise,
+  });
+
+  final String settlementId;
+  final String personId;
+  final String personName;
+  final int date;
+  final int createdAt;
+
+  /// Amount cancelled on each side.
+  final int adjustedPaise;
+  final int cashPaise;
+
+  /// `borrowed` when you paid, `lent` when they paid, null when no cash.
+  final String? cashDirection;
+  final int entryCount;
+  final int excessPaise;
+}
+
+/// A saved settlement with every entry it touched.
+class KhataSettlementDetail extends KhataSettlementSummary {
+  const KhataSettlementDetail({
+    required super.settlementId,
+    required super.personId,
+    required super.personName,
+    required super.date,
+    required super.createdAt,
+    required super.adjustedPaise,
+    required super.cashPaise,
+    required super.cashDirection,
+    required super.entryCount,
+    required super.excessPaise,
+    required this.receivable,
+    required this.payable,
+    required this.note,
+    required this.excessEntry,
+  });
+
+  /// Entries this person owed you, oldest first.
+  final List<KhataSettlementLine> receivable;
+
+  /// Entries you owed this person, oldest first.
+  final List<KhataSettlementLine> payable;
+
+  /// Note saved with the cash part.
+  final String? note;
+
+  /// Entry created for an amount above what was due.
+  final KhataEntryItem? excessEntry;
+
+  List<KhataSettlementLine> get lines => [...receivable, ...payable];
+}
 
 /// Independent MyKhata ledger. Never reads or writes Account tables.
 class KhataRepository {
@@ -453,6 +772,19 @@ class KhataRepository {
   Future<void> deleteEntry(String entryId) {
     return _database.transaction(() async {
       await _requireActiveEntry(entryId);
+      final inSettlement =
+          await (_database.select(_database.khataRepayments)
+                ..where(
+                  (row) =>
+                      row.entryId.equals(entryId) &
+                      row.deletedAt.isNull() &
+                      row.settlementId.isNotNull(),
+                )
+                ..limit(1))
+              .get();
+      if (inSettlement.isNotEmpty) {
+        throw StateError('Undo the settlement first.');
+      }
       if (await _repaidPaise(entryId) > 0) {
         throw StateError(
           'Entries with repayments cannot be deleted. Remove the repayments first.',
@@ -517,6 +849,11 @@ class KhataRepository {
                 ..where((row) => row.deletedAt.isNull()))
               .getSingleOrNull();
       if (repayment == null) throw StateError('Repayment not found.');
+      if (repayment.settlementId != null) {
+        throw StateError(
+          'This payment is part of a settlement. Undo the settlement instead.',
+        );
+      }
       final entry = await _requireActiveEntry(repayment.entryId);
       if (await _repaidPaise(entry.id) >= entry.amountPaise) {
         final latest = await latestRepaymentId(entry.id);
@@ -655,6 +992,288 @@ class KhataRepository {
             ),
           );
     });
+  }
+
+  /// Settles up with a person in one transaction: cancels the smaller side
+  /// total against the other side when [adjust] is set, then records
+  /// [cashPaise] (default: the net) against the larger side, oldest entries
+  /// first. Every row written shares one settlement id.
+  ///
+  /// Cash above what is due is rejected unless [allowExcess] is set, in which
+  /// case it becomes a new entry in the opposite direction.
+  Future<KhataSettlementResult> recordSettlement({
+    required String personId,
+    required int paymentDate,
+    int? cashPaise,
+    bool adjust = true,
+    String? note,
+    bool allowExcess = false,
+  }) {
+    if (cashPaise != null &&
+        (cashPaise < 0 || cashPaise > khataMaxAmountPaise)) {
+      throw ArgumentError.value(
+        cashPaise,
+        'cashPaise',
+        'Amount must be positive.',
+      );
+    }
+    final normalizedNote = _optionalNote(note);
+    return _database.transaction(() async {
+      final entries = (await _entriesQuery(
+        personId,
+      ).get()).map(_entryItem).toList();
+      if (entries.every((item) => item.isSettled)) {
+        throw StateError('Nothing is due.');
+      }
+      final plan = planKhataSettlement(
+        entries: entries,
+        paymentDate: paymentDate,
+        cashPaise: cashPaise,
+        adjust: adjust,
+      );
+      if (plan.allocations.isEmpty) {
+        throw StateError('Payment date cannot be before the entry date.');
+      }
+      if (plan.excessPaise > 0 && (!allowExcess || plan.direction == null)) {
+        throw StateError('Payment is more than the amount due.');
+      }
+      if (plan.affected.isEmpty) throw StateError('Nothing is due.');
+      final settlementId = _uuid.v4();
+      final now = _now();
+      final ids = <String>[];
+      Future<void> insert(
+        KhataSettlementAllocation allocation,
+        String kind,
+        int paise,
+      ) async {
+        if (paise <= 0) return;
+        final id = _uuid.v4();
+        await _database
+            .into(_database.khataRepayments)
+            .insert(
+              KhataRepaymentsCompanion.insert(
+                id: id,
+                entryId: allocation.item.entry.id,
+                amountPaise: paise,
+                note: Value(kind == khataCashKind ? normalizedNote : null),
+                repaymentDate: paymentDate,
+                createdAt: now,
+                updatedAt: now,
+                kind: Value(kind),
+                settlementId: Value(settlementId),
+              ),
+            );
+        ids.add(id);
+      }
+
+      for (final allocation in plan.allocations) {
+        await insert(allocation, khataAdjustmentKind, allocation.adjustedPaise);
+        await insert(allocation, khataCashKind, allocation.cashPaise);
+      }
+      String? excessId;
+      if (plan.excessPaise > 0) {
+        excessId = _uuid.v4();
+        await _database
+            .into(_database.khataEntries)
+            .insert(
+              KhataEntriesCompanion.insert(
+                id: excessId,
+                personId: personId,
+                direction: khataOppositeDirection(plan.direction!),
+                amountPaise: plan.excessPaise,
+                note: Value(
+                  'Extra from settlement on ${DateOnly.format(paymentDate)}',
+                ),
+                entryDate: paymentDate,
+                createdAt: now,
+                updatedAt: now,
+                settlementId: Value(settlementId),
+              ),
+            );
+      }
+      return KhataSettlementResult(
+        settlementId: settlementId,
+        repaymentIds: ids,
+        settledCount: plan.settledCount,
+        adjustedPaise: plan.adjustPaise,
+        cashPaise: plan.cashPaise,
+        direction: plan.cashPaise > 0 ? plan.direction : null,
+        excessEntryId: excessId,
+        excessPaise: plan.excessPaise,
+      );
+    });
+  }
+
+  /// Reverses a settlement: removes every row it wrote and its extra entry.
+  /// Removing rows only reopens entries, so this is always allowed, unless
+  /// the extra entry has payments of its own.
+  Future<void> undoSettlement(String settlementId) {
+    return _database.transaction(() async {
+      final extras =
+          await (_database.select(_database.khataEntries)
+                ..where((row) => row.settlementId.equals(settlementId))
+                ..where((row) => row.deletedAt.isNull()))
+              .get();
+      for (final extra in extras) {
+        if (await _repaidPaise(extra.id) > 0) {
+          throw StateError('Remove the payments on the extra entry first.');
+        }
+      }
+      final now = _now();
+      await (_database.update(_database.khataRepayments)
+            ..where((row) => row.settlementId.equals(settlementId))
+            ..where((row) => row.deletedAt.isNull()))
+          .write(
+            KhataRepaymentsCompanion(
+              deletedAt: Value(now),
+              updatedAt: Value(now),
+            ),
+          );
+      await (_database.update(_database.khataEntries)
+            ..where((row) => row.settlementId.equals(settlementId))
+            ..where((row) => row.deletedAt.isNull()))
+          .write(
+            KhataEntriesCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+          );
+    });
+  }
+
+  /// Settlements with [personId], newest first.
+  Stream<List<KhataSettlementSummary>> watchSettlements(String personId) =>
+      _watchSettlementDetails(personId: personId);
+
+  /// One settlement, or null when it was undone or never existed.
+  Stream<KhataSettlementDetail?> watchSettlement(String settlementId) =>
+      _watchSettlementDetails(
+        settlementId: settlementId,
+      ).map((details) => details.firstOrNull);
+
+  /// Every settlement row (repayments, plus the extra entry) joined with
+  /// its active entry and person, grouped per settlement in Dart.
+  Stream<List<KhataSettlementDetail>> _watchSettlementDetails({
+    String? personId,
+    String? settlementId,
+  }) {
+    final key = personId ?? settlementId!;
+    final byPerson = personId != null;
+    return _database
+        .customSelect(
+          '''
+      SELECT e.*, p.name AS person_name, COALESCE(r.repaid, 0) AS repaid,
+        s.settlement_id AS s_settlement_id, s.kind AS s_kind,
+        s.amount_paise AS s_amount, s.note AS s_note,
+        s.repayment_date AS s_date, s.created_at AS s_created_at,
+        0 AS s_is_extra
+      FROM khata_repayments s
+      INNER JOIN khata_entries e ON e.id = s.entry_id AND e.deleted_at IS NULL
+      INNER JOIN khata_people p ON p.id = e.person_id
+      $_repaidSubquery
+      WHERE s.deleted_at IS NULL AND s.settlement_id IS NOT NULL
+        AND ${byPerson ? 'e.person_id' : 's.settlement_id'} = ?
+      UNION ALL
+      SELECT e.*, p.name AS person_name, COALESCE(r.repaid, 0) AS repaid,
+        e.settlement_id AS s_settlement_id, NULL AS s_kind,
+        0 AS s_amount, NULL AS s_note,
+        e.entry_date AS s_date, e.created_at AS s_created_at,
+        1 AS s_is_extra
+      FROM khata_entries e
+      INNER JOIN khata_people p ON p.id = e.person_id
+      $_repaidSubquery
+      WHERE e.deleted_at IS NULL AND e.settlement_id IS NOT NULL
+        AND ${byPerson ? 'e.person_id' : 'e.settlement_id'} = ?
+      ''',
+          variables: [Variable.withString(key), Variable.withString(key)],
+          readsFrom: {
+            _database.khataPeople,
+            _database.khataEntries,
+            _database.khataRepayments,
+          },
+        )
+        .watch()
+        .map(_groupSettlements);
+  }
+
+  List<KhataSettlementDetail> _groupSettlements(List<QueryRow> rows) {
+    final groups = <String, List<QueryRow>>{};
+    for (final row in rows) {
+      groups
+          .putIfAbsent(row.read<String>('s_settlement_id'), () => [])
+          .add(row);
+    }
+    int byAge(KhataEntryItem a, KhataEntryItem b) {
+      final byDate = a.entry.entryDate.compareTo(b.entry.entryDate);
+      return byDate != 0
+          ? byDate
+          : a.entry.createdAt.compareTo(b.entry.createdAt);
+    }
+
+    final details = <KhataSettlementDetail>[];
+    for (final MapEntry(key: id, value: group) in groups.entries) {
+      final paid = [
+        for (final row in group)
+          if (row.read<int>('s_is_extra') == 0) row,
+      ];
+      // Every row of the settlement was removed: it no longer exists.
+      if (paid.isEmpty) continue;
+      final items = <String, KhataEntryItem>{};
+      final adjusted = <String, int>{};
+      final cash = <String, int>{};
+      String? note;
+      for (final row in paid) {
+        final item = _entryItem(row);
+        final entryId = item.entry.id;
+        final amount = row.read<int>('s_amount');
+        items[entryId] = item;
+        if (row.readNullable<String>('s_kind') == khataAdjustmentKind) {
+          adjusted[entryId] = (adjusted[entryId] ?? 0) + amount;
+        } else {
+          cash[entryId] = (cash[entryId] ?? 0) + amount;
+          note ??= row.readNullable<String>('s_note');
+        }
+      }
+      final ordered = items.values.toList()..sort(byAge);
+      final lines = [
+        for (final item in ordered)
+          KhataSettlementLine(
+            item: item,
+            adjustedPaise: adjusted[item.entry.id] ?? 0,
+            cashPaise: cash[item.entry.id] ?? 0,
+          ),
+      ];
+      final receivable = lines.where((line) => line.item.isLent).toList();
+      final payable = lines.where((line) => !line.item.isLent).toList();
+      final cashLine = lines.where((line) => line.cashPaise > 0).firstOrNull;
+      final extra = [
+        for (final row in group)
+          if (row.read<int>('s_is_extra') == 1) _entryItem(row),
+      ].firstOrNull;
+      details.add(
+        KhataSettlementDetail(
+          settlementId: id,
+          personId: paid.first.read<String>('person_id'),
+          personName: paid.first.read<String>('person_name'),
+          date: paid.first.read<int>('s_date'),
+          createdAt: paid.first.read<int>('s_created_at'),
+          adjustedPaise: receivable.fold(
+            0,
+            (sum, line) => sum + line.adjustedPaise,
+          ),
+          cashPaise: lines.fold(0, (sum, line) => sum + line.cashPaise),
+          cashDirection: cashLine?.item.entry.direction,
+          entryCount: lines.length,
+          excessPaise: extra?.entry.amountPaise ?? 0,
+          receivable: receivable,
+          payable: payable,
+          note: note,
+          excessEntry: extra,
+        ),
+      );
+    }
+    details.sort((a, b) {
+      final byDate = b.date.compareTo(a.date);
+      return byDate != 0 ? byDate : b.createdAt.compareTo(a.createdAt);
+    });
+    return details;
   }
 
   /// Adds more money to an open entry, for example a second loan on the same

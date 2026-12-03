@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:drift/native.dart';
@@ -936,7 +937,12 @@ void main() {
         categoryId: '10000000-0000-4000-8000-000000000002',
         type: 'expense',
         amountPaise: 12500,
-        date: todayDate.subtract(Duration(days: day)),
+        date: DateTime(
+          todayDate.year,
+          todayDate.month,
+          math.max(1, todayDate.day - day),
+        ),
+        // Clamped to this month: History opens on the current month.
         note: 'History row $day',
       ));
     }
@@ -996,12 +1002,17 @@ void main() {
             String note,
           })
         >[];
-    for (var day = 0; day < 24; day++) {
+    for (var day = 0; day < 40; day++) {
       entries.add((
         categoryId: '10000000-0000-4000-8000-000000000002',
         type: 'expense',
         amountPaise: 12500,
-        date: todayDate.subtract(Duration(days: day)),
+        date: DateTime(
+          todayDate.year,
+          todayDate.month,
+          math.max(1, todayDate.day - day),
+        ),
+        // Clamped to this month: History opens on the current month.
         note: 'Top pill row $day',
       ));
     }

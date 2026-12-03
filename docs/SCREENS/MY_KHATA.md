@@ -5,7 +5,14 @@ Independent lending and borrowing ledger. Nothing on these screens reads or chan
 ## Terms
 - You gave (`lent`): the person owes you. Emerald, shown as "You'll get".
 - You got (`borrowed`): you owe the person. Rose, shown as "You'll give".
-- Outstanding: entry amount minus repayments. Settled when it reaches zero.
+- Outstanding: entry amount minus payments, including amounts adjusted by a settlement. Settled when it reaches zero.
+- Adjusted: an amount cancelled against entries in the other direction by Settle up. Never called "offset" in the app.
+
+## Data rules for settlements
+- Settle up works on one person in one database transaction. It adjusts the smaller side total against the other side, oldest entries first on both sides, then records the remaining net as a cash payment against the larger side, oldest first. Only open entries dated on or before the payment date count.
+- Every row a settlement writes shares one settlement id, so it can be viewed and undone together. Undo is always allowed, unless the extra entry it created already has payments.
+- A payment that belongs to a settlement cannot be removed on its own, and its entries cannot be deleted until the settlement is undone.
+- Statements print each settlement as one block (date, what was adjusted, against which entries, and the cash part). CSV exports mark adjustment rows `Adjusted`.
 
 ## MyKhata tab
 - Hero: net position (signed), You'll get and You'll give totals, shared amount privacy toggle.

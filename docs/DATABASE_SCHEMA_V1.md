@@ -2,7 +2,7 @@
 
 **Status:** Initial schema proposal / implementation baseline  
 **Database:** SQLite through Drift  
-**Initial schema:** version 1; **current implementation:** version 3  
+**Initial schema:** version 1; **current implementation:** version 5  
 **Date recorded:** 2026-11-08
 
 This document defines the first persistence boundary. It intentionally covers Accounts, Categories, and regular Income/Expense Transactions only. Later feature milestones will add their own tables through versioned migrations.
@@ -247,9 +247,28 @@ Key/value store (`key` TEXT primary key, `value` TEXT, `updated_at` INTEGER). Cu
 
 - No MyKhata table references Accounts or Transactions. MyKhata activity cannot change Account balances or income/expense totals; a repository test asserts this.
 - Outstanding = entry amount minus active repayments. It is derived in SQL, never stored.
-- A repayment above the outstanding amount is rejected (approved default for the open overpayment decision).
+- A repayment above what is due is rejected unless the user confirms it; the extra is then booked as a new entry in the opposite direction, in the same transaction.
 - Settled entries cannot be reopened: their repayments cannot be removed and the entry cannot be edited (approved default for the open reopening decision).
 - An entry's amount cannot be edited below or equal to what has already been repaid.
 - An entry with repayments cannot be deleted. Deletion is a soft delete; a MyKhata Trash UI is not yet built.
 - Installment schedules are not part of version 3.
 - Multi-record checks run inside a database transaction.
+
+## 11. Version 5 addition: MyKhata settlements
+
+Recorded 2026-12-03. The upgrade from version 4 is additive: three nullable columns and two indexes, no backfill. Existing rows keep null values, which mean a plain cash repayment and an ordinary entry. A version-2 or version-3 file creates the khata tables with these columns in its earlier step, so the column additions run only when upgrading from version 3 or later; the indexes are created on every path.
+
+| Table | Column | Type | Required | Meaning |
+|---|---|---|---:|---|
+| khata_repayments | kind | TEXT | No | `cash` or `adjustment`. Null means cash. An adjustment is an amount cancelled against entries in the other direction. |
+| khata_repayments | settlement_id | TEXT | No | Shared by every row one settlement wrote |
+| khata_entries | settlement_id | TEXT | No | Set only on the extra entry a settlement created for an amount above what was due |
+
+Indexes: `khata_repayments_settlement_idx(settlement_id)`, `khata_entries_settlement_idx(settlement_id)`.
+
+Rules enforced in KhataRepository:
+- `recordSettlement` runs in one transaction. It cancels the smaller side total against the other side, oldest entries first on both sides, then applies the cash amount to the larger side oldest first. Only open entries dated on or before the payment date count.
+- Adjustment rows count as repaid, so outstanding amounts, summaries, edit and top-up rules are unchanged.
+- `undoSettlement` soft-deletes every active row with the settlement id and the extra entry. It is refused only when the extra entry has payments of its own.
+- A repayment with a settlement id cannot be removed on its own, and an entry with settlement rows cannot be deleted until the settlement is undone.
+- Backup and restore copy every table and column generically, so the new columns round-trip without code changes.

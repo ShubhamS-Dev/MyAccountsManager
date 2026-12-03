@@ -77,12 +77,7 @@ abstract final class KhataMessages {
       if (repayments.isNotEmpty) ...[
         '',
         'Repayments',
-        for (final repayment in repayments)
-          if (byId[repayment.entryId] case final item?)
-            '${DateOnly.format(repayment.repaymentDate)}  '
-                '${item.isLent ? '${name.trim()} paid' : 'You paid'} '
-                '${money(repayment.amountPaise)}'
-                '${repayment.note?.isNotEmpty == true ? ' · ${repayment.note}' : ''}',
+        ..._paymentLines(name.trim(), repayments, byId),
       ],
       '',
       switch (net) {
@@ -91,6 +86,85 @@ abstract final class KhataMessages {
         _ => 'You owe ${name.trim()} ${money(-net)}',
       },
     ].join('\n');
+  }
+
+  /// Cash payments one per line; each settlement as one block.
+  static List<String> _paymentLines(
+    String name,
+    List<KhataRepaymentRow> repayments,
+    Map<String, KhataEntryItem> byId,
+  ) {
+    String money(int paise) => MoneyFormatter.formatPaise(paise);
+    String label(KhataEntryItem item) => item.entry.note?.isNotEmpty == true
+        ? item.entry.note!
+        : item.isLent
+        ? 'You gave'
+        : 'You got';
+    String suffix(String? note) => note?.isNotEmpty == true ? ' · $note' : '';
+
+    final lines = <String>[];
+    final printed = <String>{};
+    for (final repayment in repayments) {
+      final item = byId[repayment.entryId];
+      if (item == null) continue;
+      final settlementId = repayment.settlementId;
+      if (settlementId == null) {
+        lines.add(
+          '${DateOnly.format(repayment.repaymentDate)}  '
+          '${item.isLent ? 'Received ${money(repayment.amountPaise)} from $name' : 'Paid ${money(repayment.amountPaise)} to $name'}'
+          '${suffix(repayment.note)}',
+        );
+        continue;
+      }
+      if (!printed.add(settlementId)) continue;
+      final rows = [
+        for (final row in repayments)
+          if (row.settlementId == settlementId && byId[row.entryId] != null)
+            row,
+      ];
+      final adjusted = <String, int>{};
+      var cash = 0;
+      String? cashDirection;
+      String? note;
+      for (final row in rows) {
+        if (row.kind == khataAdjustmentKind) {
+          adjusted[row.entryId] =
+              (adjusted[row.entryId] ?? 0) + row.amountPaise;
+        } else {
+          cash += row.amountPaise;
+          cashDirection ??= byId[row.entryId]!.entry.direction;
+          note ??= row.note;
+        }
+      }
+      final adjustedItems = [for (final id in adjusted.keys) byId[id]!];
+      // The side fully cancelled is listed first, the cash side after it.
+      final firstIsLent = cashDirection != khataLent;
+      final first = adjustedItems.where((i) => i.isLent == firstIsLent);
+      final second = adjustedItems.where((i) => i.isLent != firstIsLent);
+      final adjustedTotal = first.fold(
+        0,
+        (sum, i) => sum + adjusted[i.entry.id]!,
+      );
+      lines.add('Settlement · ${DateOnly.format(repayment.repaymentDate)}');
+      if (adjustedTotal > 0) {
+        lines.add(
+          'Adjusted ${money(adjustedTotal)}: '
+          '${first.map((i) => '${label(i)} ${money(adjusted[i.entry.id]!)}').join(', ')}',
+        );
+        lines.add(
+          'against '
+          '${second.map((i) => '${label(i)} ${money(i.entry.amountPaise)}').join(', ')}',
+        );
+      }
+      lines.add(
+        '${switch (cashDirection) {
+          khataBorrowed => 'You paid ${money(cash)}',
+          khataLent => '$name paid you ${money(cash)}',
+          _ => 'Nothing to pay',
+        }}${suffix(note)}',
+      );
+    }
+    return lines;
   }
 
   /// International digits for wa.me, assuming India (+91) when the number

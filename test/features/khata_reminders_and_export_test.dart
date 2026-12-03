@@ -177,8 +177,8 @@ void main() {
         '01 Oct 2026  You got ₹200\n'
         '\n'
         'Repayments\n'
-        '15 Oct 2026  You paid ₹200\n'
-        '06 Nov 2026  Asha Rao paid ₹400\n'
+        '15 Oct 2026  Paid ₹200 to Asha Rao\n'
+        '06 Nov 2026  Received ₹400 from Asha Rao\n'
         '\n'
         'Asha Rao owes you ₹600',
       );
@@ -350,7 +350,10 @@ void main() {
       await tester.tap(find.text('Statement'));
       await tester.pumpAndSettle();
       expect(sharedText.single, startsWith('MyKhata statement: Asha Rao'));
-      expect(sharedText.single, contains('06 Nov 2026  Asha Rao paid ₹400'));
+      expect(
+        sharedText.single,
+        contains('06 Nov 2026  Received ₹400 from Asha Rao'),
+      );
     }, timeout: const Timeout(Duration(seconds: 30)));
 
     testWidgets('MyKhata shows overdue entries and filters to them', (

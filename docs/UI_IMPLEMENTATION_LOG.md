@@ -598,3 +598,12 @@ Validation status:
 - Category columns use explicit `Expense %` / `Income %` headings and fixed right-aligned numeric widths to preserve alignment for short values.
 - Version: `1.2.2+5`; About App label: `1.2.2 (build 5)`. No dependency, database schema, or migration change.
 - Validation: Flutter 3.47.9 / Dart 3.13.7 `flutter analyze --no-pub` passed with no issues; complete `flutter test --no-pub --reporter compact --timeout 2m` passed (245 tests). Dart formatting and `git diff --check` passed.
+
+## MyKhata settle up: Part A data layer (2026-12-03)
+
+- Branch: `feature/20261203/khata-settle-up`, from `development/20261128` at `58b74da`.
+- Schema 4 to 5, additive. `app_database.g.dart` was regenerated with `dart run build_runner build` (Flutter 3.47.5 locally), as earlier schema bumps did. The earlier attempt on `feature/20261201/khata-settle-up-v2` failed CI because a hand-edited generated file did not match generator output, and because of formatting; this branch does not reuse it.
+- Migration fix: the version-3 step creates the khata tables from the current definitions, so on a version-2 upgrade they already have the new columns. `addColumn` runs only when upgrading from version 3 or later; the settlement indexes are created on every path. Covered by the v2 and v4 upgrade tests.
+- Added `test/features/khata_settlement_test.dart`: planner cases (600/1,000, reverse direction, equal sides, adjust off, part payment, date eligibility, oldest first, excess), repository cases (atomic settle and undo, list/detail streams, excess entry and blocked undo, delete guards, zero-cash settlement, totals), CSV and statement output.
+- CI failure RCA (pre-existing, found locally): `History Top pill appears after scrolling` and `History day cards keep rows visible` seeded rows by subtracting days from today. History opens on the current month, so from the 1st to about the 24th of a month the older rows fell outside it and the tests failed on the base branch too. The seeded dates are now clamped to the current month, and the Top-pill test seeds 40 rows so the list still scrolls past the pill threshold. Test-only change.
+- Validation: local `dart format`, `flutter analyze --no-pub` (no issues) and `flutter test --no-pub` (all passed). GitHub Actions pending until push.
