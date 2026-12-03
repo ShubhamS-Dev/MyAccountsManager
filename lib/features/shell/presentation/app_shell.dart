@@ -17,6 +17,7 @@ import '../../my_khata/khata_providers.dart';
 import '../../my_khata/presentation/my_khata_page.dart';
 import '../../notifications/notifications_providers.dart';
 import '../../reports/presentation/reports_page.dart';
+import '../../reports/reports_view_mode.dart';
 import '../../settings/presentation/more_page.dart';
 import '../../transactions/data/transactions_repository.dart';
 import '../../transactions/transactions_providers.dart';
@@ -136,20 +137,7 @@ class _HomeDashboardPageState extends ConsumerState<_HomeDashboardPage> {
   @override
   Widget build(BuildContext context) {
     final hideAmounts = ref.watch(amountsHiddenProvider);
-    final now = DateTime.now();
-    final monthStart = DateTime.utc(
-      now.year,
-      now.month,
-      1,
-    ).millisecondsSinceEpoch;
     final today = ref.watch(todayProvider);
-    final monthFilter = TransactionHistoryFilter(
-      fromDate: monthStart,
-      throughDate: today,
-    );
-    final monthTransactions = ref.watch(
-      transactionHistoryProvider(monthFilter),
-    );
     final latestTransactions = ref.watch(
       transactionHistoryProvider(const TransactionHistoryFilter()),
     );
@@ -276,55 +264,12 @@ class _HomeDashboardPageState extends ConsumerState<_HomeDashboardPage> {
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
-        const SectionHeader(title: 'This month'),
-        const SizedBox(height: AppSpacing.sm),
-        monthTransactions.when(
-          loading: () => const LinearProgressIndicator(),
-          error: (error, stack) => const Text('Monthly summary unavailable.'),
-          data: (items) {
-            var income = 0;
-            var expense = 0;
-            for (final item in items) {
-              if (item.transaction.type == 'income') {
-                income += item.transaction.amountPaise;
-              } else {
-                expense += item.transaction.amountPaise;
-              }
-            }
-            final net = income - expense;
-            return Row(
-              children: [
-                Expanded(
-                  child: _MonthMetric(
-                    label: 'Income',
-                    amount: income,
-                    color: scheme.positiveText,
-                    icon: Icons.south_west_rounded,
-                    hidden: hideAmounts,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: _MonthMetric(
-                    label: 'Expenses',
-                    amount: expense,
-                    color: scheme.negativeText,
-                    icon: Icons.north_east_rounded,
-                    hidden: hideAmounts,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: _MonthMetric(
-                    label: 'Net cash flow',
-                    amount: net,
-                    color: net < 0 ? scheme.negativeText : scheme.positiveText,
-                    icon: Icons.swap_vert_rounded,
-                    hidden: hideAmounts,
-                  ),
-                ),
-              ],
-            );
+        _MonthExpenseCard(
+          hidden: hideAmounts,
+          onTap: () {
+            ref.read(reportsViewModeProvider.notifier).set('simple');
+            ref.read(reportsCurrentMonthRequestProvider.notifier).request();
+            widget.onNavigate(2);
           },
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -466,126 +411,6 @@ class _HomeDashboardPageState extends ConsumerState<_HomeDashboardPage> {
                     ),
                   );
                 },
-              ),
-            );
-          },
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        const SectionHeader(title: 'Spending by category'),
-        const SizedBox(height: AppSpacing.sm),
-        monthTransactions.when(
-          loading: () => const SizedBox(
-            height: 110,
-            child: Center(child: CircularProgressIndicator()),
-          ),
-          error: (error, stack) => const SizedBox.shrink(),
-          data: (items) {
-            final totals = <String, int>{};
-            for (final item in items.where(
-              (e) => e.transaction.type == 'expense',
-            )) {
-              totals.update(
-                item.categoryName,
-                (v) => v + item.transaction.amountPaise,
-                ifAbsent: () => item.transaction.amountPaise,
-              );
-            }
-            if (totals.isEmpty) {
-              return const AppCard(
-                child: EmptyState(
-                  title: 'No spending yet',
-                  message:
-                      'Your category breakdown will appear here after your first expense.',
-                  icon: Icons.donut_small_rounded,
-                ),
-              );
-            }
-            final entries = totals.entries.toList()
-              ..sort((a, b) => b.value.compareTo(a.value));
-            final total = entries.fold<int>(
-              0,
-              (sum, entry) => sum + entry.value,
-            );
-            final colors = [
-              AppColors.primary,
-              AppColors.positive,
-              AppColors.negative,
-              AppColors.violet,
-              const Color(0xFFF59E0B),
-              const Color(0xFF0EA5E9),
-            ];
-            return AppCard(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 116,
-                    height: 116,
-                    child: CustomPaint(
-                      painter: _DonutPainter(
-                        values: entries.map((e) => e.value.toDouble()).toList(),
-                        colors: colors,
-                      ),
-                      child: Center(
-                        child: Text(
-                          hideAmounts
-                              ? hiddenAmountMask
-                              : MoneyFormatter.formatPaise(total),
-                          semanticsLabel: hideAmounts ? 'amount hidden' : null,
-                          textAlign: TextAlign.center,
-                          style: AppTypography.fieldValue.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < entries.take(4).length; i++)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 4),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 9,
-                                  height: 9,
-                                  decoration: BoxDecoration(
-                                    color: colors[i % colors.length],
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: AppSpacing.sm),
-                                Expanded(
-                                  child: Text(
-                                    entries[i].key,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTypography.supporting,
-                                  ),
-                                ),
-                                Text(
-                                  hideAmounts
-                                      ? hiddenAmountMask
-                                      : MoneyFormatter.formatPaise(
-                                          entries[i].value,
-                                        ),
-                                  semanticsLabel: hideAmounts
-                                      ? 'amount hidden'
-                                      : null,
-                                  style: AppTypography.metadata.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
               ),
             );
           },
@@ -743,67 +568,108 @@ class _BudgetSummary extends ConsumerWidget {
   }
 }
 
-class _MonthMetric extends StatelessWidget {
-  const _MonthMetric({
-    required this.label,
-    required this.amount,
-    required this.color,
-    required this.icon,
-    required this.hidden,
-  });
-  final String label;
-  final int amount;
-  final Color color;
-  final IconData icon;
+/// Only this month's spending; the breakdown lives in Reports.
+class _MonthExpenseCard extends ConsumerWidget {
+  const _MonthExpenseCard({required this.hidden, required this.onTap});
+
   final bool hidden;
+  final VoidCallback onTap;
+
+  static const _months = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
 
   @override
-  Widget build(BuildContext context) => AppCard(
-    padding: const EdgeInsets.all(AppSpacing.sm),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 17, color: color),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTypography.metadata.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          hidden ? hiddenAmountMask : MoneyFormatter.formatPaise(amount),
-          semanticsLabel: hidden ? 'amount hidden' : null,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTypography.transactionAmount.copyWith(color: color),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Container(
-          height: 3,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: .16),
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: FractionallySizedBox(
-              widthFactor: amount == 0 ? 0.08 : .72,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(4),
-                ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final month = DateOnly.fromUtcEpochMilliseconds(
+      ref.watch(todayProvider),
+    ).month;
+    final spent = ref.watch(monthExpensePaiseProvider);
+    return Semantics(
+      button: true,
+      hint: "Opens this month's report",
+      child: AppCard(
+        key: const ValueKey('home-month-expense'),
+        onTap: onTap,
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: scheme.negativeText.withValues(alpha: .12),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(
+                Icons.north_east_rounded,
+                color: scheme.negativeText,
+                size: 22,
               ),
             ),
-          ),
+            const SizedBox(width: AppSpacing.sm + 4),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Spent in ${_months[month - 1]}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.supporting.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  spent.when(
+                    loading: () => const Padding(
+                      padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                      child: LinearProgressIndicator(),
+                    ),
+                    error: (error, stack) => Text(
+                      'Unavailable',
+                      style: AppTypography.transactionAmount.copyWith(
+                        color: scheme.error,
+                      ),
+                    ),
+                    data: (value) => FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        hidden
+                            ? hiddenAmountMask
+                            : MoneyFormatter.formatPaise(value),
+                        semanticsLabel: hidden ? 'amount hidden' : null,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: AppTypography.amountInput.copyWith(
+                          color: hidden
+                              ? scheme.onSurface
+                              : scheme.negativeText,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant),
+          ],
         ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class _QuickAction extends StatelessWidget {
@@ -919,34 +785,6 @@ class _RecentTransaction extends StatelessWidget {
       ),
     );
   }
-}
-
-class _DonutPainter extends CustomPainter {
-  const _DonutPainter({required this.values, required this.colors});
-  final List<double> values;
-  final List<Color> colors;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final total = values.fold<double>(0, (sum, value) => sum + value);
-    if (total <= 0) return;
-    final rect = Offset.zero & size;
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 13
-      ..strokeCap = StrokeCap.round;
-    var start = -1.5708;
-    for (var i = 0; i < values.length; i++) {
-      final sweep = values[i] / total * 6.28318;
-      paint.color = colors[i % colors.length];
-      canvas.drawArc(rect.deflate(8), start, sweep - .035, false, paint);
-      start += sweep;
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _DonutPainter oldDelegate) =>
-      oldDelegate.values != values || oldDelegate.colors != colors;
 }
 
 /// Separate MyKhata position. Never included in Account totals above.

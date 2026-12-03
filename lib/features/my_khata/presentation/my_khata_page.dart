@@ -439,6 +439,7 @@ class _PersonRow extends StatelessWidget {
                 child: NetPositionLabel(
                   netPaise: summary.netPaise,
                   hidden: hidden,
+                  evenButOpen: summary.isEvenButOpen,
                 ),
               ),
             ],

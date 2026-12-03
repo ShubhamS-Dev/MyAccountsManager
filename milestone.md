@@ -314,3 +314,11 @@ The source changes are committed, but the new workflow must pass before this sli
 - Added a Transaction Details soft-delete entry point, confirmation with privacy-aware amount display, return-to-previous-screen feedback, and Undo using the existing restore operation.
 - No schema change, migration, package, or repository/database method was added.
 - Validation is pending: Dart format, Flutter analyze, Flutter tests, Android build, and the feature-branch CI result must be checked before completion.
+
+## Home monthly expense card (2026-12-03)
+
+- Decision approved by the user: Home shows only this month's spending; details live in Reports.
+- M12: Home's Income / Expenses / Net cash flow tiles (and their fixed 72% bars) are replaced by one "Spent in <Month>" card with a large amount that scales down instead of truncating. Tapping it switches Reports to the Simple view on the current month, all accounts, expense categories, scrolled to the top. Home's "Spending by category" donut is removed (Reports has the category table). The budget card stays on Home.
+- The Home figure now comes from `monthExpensePaiseProvider` (1st through `todayProvider`, Scheduled excluded), the same source as the budget, so Home, budget and Reports agree.
+- No schema change.
+- Evidence: local format, analyze (no issues), 298 tests passing, including a new Home-card-to-Reports test. Debug APK not rebuilt, CI not run, no on-device review.

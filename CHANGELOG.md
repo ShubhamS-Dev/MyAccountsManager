@@ -2,6 +2,40 @@
 
 ## Unreleased
 
+### MyKhata settle up: second review fixes (2026-12-03)
+- With amounts hidden, the Settle up amount field is no longer pre-filled with the net; it stays empty with the hint "Leave empty to settle full amount", the button reads "Settle full amount", and saving it empty pays the full amount.
+- Statement settlement blocks label the other side "Against entry total:" so entry totals are not read as adjusted amounts.
+- Entries that have payments from a settlement cannot be topped up or have their amount changed until the settlement is undone; Entry details hides Add more for them.
+- An entry's date cannot be moved after its first payment.
+- A settlement that leaves something to pay is refused with no cash amount.
+
+### MyKhata settle up: review fixes (2026-12-03)
+- Adjust off now defaults to paying the larger side in full, and the math card shows that amount (approved change to the brief's net default).
+- Equal sides hide the Adjust switch, and Save is disabled when nothing would change, so Settle up can no longer get stuck on "Nothing is due."
+- A note on a settlement with no cash is kept and shown.
+- The extra entry a settlement creates cannot be edited, topped up or deleted, only undone with the settlement.
+- Undo names a later settlement that used the extra entry; the Settlement detail wording no longer changes after later payments; the even-but-open card wording fits three or more entries.
+
+### MyKhata settle up: Entry details, Add payment and wording (2026-12-03)
+- Entry details: Edit and Delete in the app bar, Received / Paid in full header, To get / To give pill, Settle up hint, "Received from" / "Paid to" primary action and a full-width Add more to this entry.
+- Payments list: signed cash rows with Received / Paid pills, Adjusted rows naming the entries they were cancelled against, settlement rows that open the settlement and cannot be removed one by one, and a "Part of a settlement" card.
+- Add payment: direction titles, Settle up banner and an After saving card with the entry and the balance with the person; the Save label names the amount.
+- User-facing wording: payment instead of repayment, to get / to give instead of outstanding, Add payment instead of Record payment, also in repository messages and statements.
+
+### MyKhata settle up: Settle up, Settlement detail, Person Details (2026-12-03)
+- New Settle up screen: adjusts what both sides cancel and pays the difference in one step, with a live per-entry preview, an Adjust switch, date eligibility, an extra-amount confirmation and Undo.
+- New Settlement detail screen with the math, both sides, a plain-language note and Undo settlement.
+- Person Details: even-but-open state and warning, all-settled hero, Settle up as the primary action when both sides are open, Add payment (renamed from Record payment), net-based Send reminder, latest settlement card and Entries / Settlements chips.
+- Ledger rows show To get / To give, "₹Z to get" / "₹Z to give", Received in full and Paid in full. The people list shows "Even · not settled" instead of Settled when entries are still open.
+- `confirmAction` takes an optional cancel label. New colour tokens for the settled and even-open heroes and a warning tint.
+
+### MyKhata settle up: data layer (2026-12-03)
+- Schema version 5 (additive): nullable `khata_repayments.kind`, `khata_repayments.settlement_id` and `khata_entries.settlement_id`, with indexes. No backfill.
+- Added `planKhataSettlement` and `KhataRepository.recordSettlement` / `undoSettlement`: one transaction adjusts the amount both sides cancel and records the remaining net as a cash payment, oldest entries first. Every row shares one settlement id.
+- Added settlement list and detail streams and providers, `KhataPersonSummary.isEvenButOpen`, and guards so settlement rows are undone together, never one by one.
+- CSV export marks adjustment rows `Adjusted`. Statements show cash lines as "Received ₹X from <Name>" / "Paid ₹X to <Name>" and each settlement as one block.
+- Fixed two date-dependent History widget tests that failed in the first days of a month (test-only change).
+
 ### History — day-card refresh (2026-11-28)
 - Bumped the app version to 1.2.0 (build 3); the About App label matches `pubspec.yaml`.
 - Reworked History into one AppCard per day with inline, non-sticky Today / Yesterday / DD MMM YYYY headings and signed day-net amounts.

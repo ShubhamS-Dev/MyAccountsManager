@@ -170,15 +170,15 @@ void main() {
         'As of 11 Nov 2026\n'
         '\n'
         'Open\n'
-        '01 Nov 2026  You gave ₹1,000 · repaid ₹400, ₹600 left · '
+        '01 Nov 2026  You gave ₹1,000 · received ₹400, ₹600 to get · '
         'due 05 Nov 2026 (overdue) · Rent share\n'
         '\n'
         'Settled\n'
         '01 Oct 2026  You got ₹200\n'
         '\n'
-        'Repayments\n'
-        '15 Oct 2026  You paid ₹200\n'
-        '06 Nov 2026  Asha Rao paid ₹400\n'
+        'Payments\n'
+        '15 Oct 2026  Paid ₹200 to Asha Rao\n'
+        '06 Nov 2026  Received ₹400 from Asha Rao\n'
         '\n'
         'Asha Rao owes you ₹600',
       );
@@ -289,6 +289,9 @@ void main() {
           ),
         ]),
       ),
+      khataSettlementsProvider.overrideWith(
+        (ref, id) => Stream.value(const <KhataSettlementSummary>[]),
+      ),
     ];
 
     testWidgets('phone opens Call and WhatsApp', (tester) async {
@@ -350,7 +353,10 @@ void main() {
       await tester.tap(find.text('Statement'));
       await tester.pumpAndSettle();
       expect(sharedText.single, startsWith('MyKhata statement: Asha Rao'));
-      expect(sharedText.single, contains('06 Nov 2026  Asha Rao paid ₹400'));
+      expect(
+        sharedText.single,
+        contains('06 Nov 2026  Received ₹400 from Asha Rao'),
+      );
     }, timeout: const Timeout(Duration(seconds: 30)));
 
     testWidgets('MyKhata shows overdue entries and filters to them', (

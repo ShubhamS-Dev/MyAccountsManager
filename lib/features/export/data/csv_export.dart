@@ -85,7 +85,11 @@ abstract final class CsvExport {
             '${number[repayment.entryId]}',
             isoDate(repayment.repaymentDate),
             item.personName,
-            item.isLent ? 'Received' : 'Paid',
+            repayment.kind == khataAdjustmentKind
+                ? 'Adjusted'
+                : item.isLent
+                ? 'Received'
+                : 'Paid',
             rupees(repayment.amountPaise),
             '',
             '',

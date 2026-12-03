@@ -34,7 +34,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -69,6 +69,7 @@ class AppDatabase extends _$AppDatabase {
         'CREATE INDEX categories_type_active_sort_idx ON categories (type, is_active, sort_order)',
       );
       await _createKhataIndexes();
+      await _createKhataSettlementIndexes();
       await _createRecurringIndexes();
     },
     onUpgrade: (migrator, from, to) async {
@@ -95,6 +96,19 @@ class AppDatabase extends _$AppDatabase {
         await migrator.addColumn(transactions, transactions.recurringRuleId);
         await _createRecurringIndexes();
       }
+      if (from < 5) {
+        // Additive only: nullable MyKhata settlement columns, no backfill.
+        // Before version 3 the khata tables were just created with them.
+        if (from >= 3) {
+          await migrator.addColumn(khataEntries, khataEntries.settlementId);
+          await migrator.addColumn(khataRepayments, khataRepayments.kind);
+          await migrator.addColumn(
+            khataRepayments,
+            khataRepayments.settlementId,
+          );
+        }
+        await _createKhataSettlementIndexes();
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -116,6 +130,15 @@ class AppDatabase extends _$AppDatabase {
     );
     await customStatement(
       'CREATE INDEX khata_repayments_entry_date_idx ON khata_repayments (entry_id, repayment_date)',
+    );
+  }
+
+  Future<void> _createKhataSettlementIndexes() async {
+    await customStatement(
+      'CREATE INDEX khata_repayments_settlement_idx ON khata_repayments (settlement_id)',
+    );
+    await customStatement(
+      'CREATE INDEX khata_entries_settlement_idx ON khata_entries (settlement_id)',
     );
   }
 

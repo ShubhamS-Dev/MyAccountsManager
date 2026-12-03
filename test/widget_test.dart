@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:drift/native.dart';
@@ -465,11 +466,9 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
-    // Dashboard summaries are stream-backed; wait for the monthly metrics
-    // instead of asserting before their first values have rendered.
-    // Wait for a metric unique to the async monthly summary. 'Income' also
-    // appears in the immediately rendered Quick actions row.
-    await pumpUntilFound(tester, find.text('Net cash flow'));
+    // Dashboard summaries are stream-backed; wait for the monthly expense
+    // card instead of asserting before its first value has rendered.
+    await pumpUntilFound(tester, find.textContaining('Spent in '));
 
     // Verify the refreshed dashboard hierarchy and approved content.
     expect(find.text('OVERVIEW'), findsOneWidget);
@@ -480,11 +479,10 @@ void main() {
       find.text('Across active Accounts · MyKhata excluded'),
       findsOneWidget,
     );
-    expect(find.text('This month'), findsOneWidget);
-    // Monthly summary label plus the Quick actions shortcut.
-    expect(find.text('Income'), findsNWidgets(2));
-    expect(find.text('Expenses'), findsOneWidget);
-    expect(find.text('Net cash flow'), findsOneWidget);
+    // Home shows only this month's spending; the breakdown is in Reports.
+    expect(find.byKey(const ValueKey('home-month-expense')), findsOneWidget);
+    expect(find.text('Net cash flow'), findsNothing);
+    expect(find.text('Spending by category'), findsNothing);
 
     // Verify the dashboard privacy control while the page is still at the top.
     // Later account and transaction assertions scroll the dashboard downward.
@@ -936,7 +934,12 @@ void main() {
         categoryId: '10000000-0000-4000-8000-000000000002',
         type: 'expense',
         amountPaise: 12500,
-        date: todayDate.subtract(Duration(days: day)),
+        date: DateTime(
+          todayDate.year,
+          todayDate.month,
+          math.max(1, todayDate.day - day),
+        ),
+        // Clamped to this month: History opens on the current month.
         note: 'History row $day',
       ));
     }
@@ -996,12 +999,17 @@ void main() {
             String note,
           })
         >[];
-    for (var day = 0; day < 24; day++) {
+    for (var day = 0; day < 40; day++) {
       entries.add((
         categoryId: '10000000-0000-4000-8000-000000000002',
         type: 'expense',
         amountPaise: 12500,
-        date: todayDate.subtract(Duration(days: day)),
+        date: DateTime(
+          todayDate.year,
+          todayDate.month,
+          math.max(1, todayDate.day - day),
+        ),
+        // Clamped to this month: History opens on the current month.
         note: 'Top pill row $day',
       ));
     }
@@ -1316,7 +1324,7 @@ void main() {
         );
 
     await pumpApp(tester, liveHistory: true);
-    await pumpUntilFound(tester, find.text('Net cash flow'));
+    await pumpUntilFound(tester, find.textContaining('Spent in '));
     await tester.scrollUntilVisible(
       find.text('Upcoming'),
       300,
@@ -1342,7 +1350,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
     await pumpApp(tester);
-    await pumpUntilFound(tester, find.text('Net cash flow'));
+    await pumpUntilFound(tester, find.textContaining('Spent in '));
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.text('Accounts').last);
@@ -1630,7 +1638,14 @@ void main() {
       await tester.tap(find.byTooltip('Add transaction'));
       await pumpUntilFound(tester, find.text('No active accounts'));
 
-      expect(find.text('Add account'), findsOneWidget);
+      // Home's own "Add account" empty state stays mounted underneath.
+      expect(
+        find.descendant(
+          of: find.byType(AddTransactionPage),
+          matching: find.text('Add account'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Save transaction'), findsNothing);
     },
     timeout: const Timeout(Duration(seconds: 30)),
@@ -1987,6 +2002,65 @@ void main() {
       note: note,
     );
   }
+
+  testWidgets('Home expense card opens this month in Simple Reports', (
+    tester,
+  ) async {
+    await seedExpense('Card lunch', 12345);
+    await seedExpense('Old dinner', 5000, daysAgo: 40);
+
+    await pumpApp(tester, liveHistory: true);
+    final card = find.byKey(const ValueKey('home-month-expense'));
+    await pumpUntilFound(
+      tester,
+      find.descendant(of: card, matching: find.text('₹123.45')),
+    );
+
+    await tester.tap(card);
+    await pumpUntilFound(tester, find.text('Expenses this month'));
+    expect(find.byType(SimpleReportsPage), findsOneWidget);
+    expect(find.text('₹123.45'), findsWidgets);
+
+    // Moving Reports elsewhere, then tapping again, returns to this month.
+    const months = [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ];
+    final picker = find.byKey(const ValueKey('simple-report-month-picker'));
+    final current = months[DateTime.now().month - 1];
+    final previous = months[(DateTime.now().month + 10) % 12];
+    expect(
+      find.descendant(of: picker, matching: find.text(current)),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('Previous month'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      find.descendant(of: picker, matching: find.text(previous)),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Home').last);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(card);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      find.descendant(of: picker, matching: find.text(current)),
+      findsOneWidget,
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  }, timeout: const Timeout(Duration(seconds: 30)));
 
   testWidgets('Reports defaults to Detailed and Simple summary switches back', (
     tester,
@@ -2469,7 +2543,6 @@ void main() {
 
     await pumpApp(tester, liveHistory: true);
     await tester.tap(find.text('Reports').last);
-    // Home also has a "Spending by category" card; wait for Reports' own.
     await pumpUntilFound(tester, find.text('Include scheduled'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('This month'), findsWidgets);

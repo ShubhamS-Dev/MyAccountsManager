@@ -167,7 +167,9 @@ void main() {
       ],
     );
 
-    expect(find.text('Outstanding ₹75,000 of ₹1,00,000'), findsOneWidget);
+    expect(find.text('Received from Asha Rao'), findsOneWidget);
+    expect(find.text('₹75,000 to get'), findsOneWidget);
+    expect(find.text('Save payment'), findsOneWidget);
     await tester.enterText(
       find.byKey(const ValueKey('khata-repayment-amount')),
       '80000',
@@ -177,7 +179,7 @@ void main() {
     expect(find.text('Extra: you will owe Asha Rao'), findsOneWidget);
     expect(find.text('₹5,000'), findsOneWidget);
 
-    await tester.tap(find.text('Save repayment'));
+    await tester.tap(find.text('Save · Received ₹80,000'));
     await tester.pumpAndSettle();
     expect(find.text('More than the amount due'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
@@ -214,8 +216,8 @@ void main() {
       ],
     );
 
-    expect(find.text('Record payment'), findsOneWidget);
-    expect(find.text('Due ₹500 across 2 entries'), findsOneWidget);
+    expect(find.text('Add payment'), findsOneWidget);
+    expect(find.text('₹500 to get across 2 entries'), findsOneWidget);
     await tester.enterText(
       find.byKey(const ValueKey('khata-repayment-amount')),
       '250',
@@ -223,7 +225,7 @@ void main() {
     await tester.pump();
     expect(find.text('Settles 01 Nov 2026'), findsOneWidget);
     expect(find.text('Part of 05 Nov 2026'), findsOneWidget);
-    expect(find.text('Save payment'), findsOneWidget);
+    expect(find.text('Save · Received ₹250'), findsOneWidget);
   }, timeout: const Timeout(Duration(seconds: 30)));
 
   testWidgets('Date field names a picked date on its chip like Add '

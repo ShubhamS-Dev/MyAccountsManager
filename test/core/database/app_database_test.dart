@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_accounts_manager/core/database/app_database.dart';
 import 'package:my_accounts_manager/features/accounts/data/accounts_repository.dart';
+import 'package:my_accounts_manager/features/my_khata/data/khata_repository.dart';
 import 'package:my_accounts_manager/features/transactions/data/transactions_repository.dart';
 
 void main() {
@@ -53,7 +54,7 @@ void main() {
   });
 
   test('creates MyKhata and settings tables in schema version three', () async {
-    expect(database.schemaVersion, 4);
+    expect(database.schemaVersion, 5);
     expect(await database.select(database.khataPeople).get(), isEmpty);
     expect(await database.select(database.khataEntries).get(), isEmpty);
     expect(await database.select(database.khataRepayments).get(), isEmpty);
@@ -74,6 +75,7 @@ void main() {
     await seeded.customStatement('DROP TABLE khata_entries');
     await seeded.customStatement('DROP TABLE khata_people');
     await seeded.customStatement('DROP TABLE app_settings');
+    // Dropping the khata tables also drops what version five added.
     await reduceToVersionThree(seeded);
     await seeded.customStatement('PRAGMA user_version = 2');
     await seeded.close();
@@ -85,10 +87,17 @@ void main() {
     expect((await upgraded.select(upgraded.categories).get()).length, 24);
     expect(await upgraded.select(upgraded.khataPeople).get(), isEmpty);
     expect(await upgraded.select(upgraded.appSettings).get(), isEmpty);
+    final settlementIndexes = await upgraded
+        .customSelect(
+          "SELECT name FROM sqlite_master WHERE type = 'index' "
+          "AND name LIKE '%settlement_idx'",
+        )
+        .get();
+    expect(settlementIndexes, hasLength(2));
     final version = await upgraded
         .customSelect('PRAGMA user_version')
         .getSingle();
-    expect(version.read<int>('user_version'), 4);
+    expect(version.read<int>('user_version'), 5);
   });
 
   test('upgrades a version three database to recurring rules', () async {
@@ -110,6 +119,7 @@ void main() {
           amountPaise: 5000,
           transactionDate: DateTime.utc(2026, 11, 1).millisecondsSinceEpoch,
         );
+    await reduceToVersionFour(seeded);
     await reduceToVersionThree(seeded);
     await seeded.customStatement('PRAGMA user_version = 3');
     await seeded.close();
@@ -125,8 +135,74 @@ void main() {
     final version = await upgraded
         .customSelect('PRAGMA user_version')
         .getSingle();
-    expect(version.read<int>('user_version'), 4);
+    expect(version.read<int>('user_version'), 5);
   });
+
+  test('upgrades a version four database to settlement columns', () async {
+    final directory = await Directory.systemTemp.createTemp('mam_migration');
+    addTearDown(() => directory.delete(recursive: true));
+    final file = File('${directory.path}/v4.sqlite');
+
+    final seeded = AppDatabase.forTesting(NativeDatabase(file));
+    final khata = KhataRepository(seeded);
+    final day = DateTime.utc(2026, 11, 1).millisecondsSinceEpoch;
+    final person = await khata.createPerson(name: 'Legacy');
+    final entry = await khata.createEntry(
+      personId: person,
+      direction: khataLent,
+      amountPaise: 50000,
+      entryDate: day,
+    );
+    await khata.recordRepayment(
+      entryId: entry,
+      amountPaise: 20000,
+      repaymentDate: day,
+    );
+    await reduceToVersionFour(seeded);
+    await seeded.customStatement('PRAGMA user_version = 4');
+    await seeded.close();
+
+    final upgraded = AppDatabase.forTesting(NativeDatabase(file));
+    addTearDown(upgraded.close);
+    final item = await KhataRepository(upgraded).watchEntry(entry).first;
+    expect(item?.outstandingPaise, 30000);
+    expect(item?.entry.settlementId, isNull);
+    final repayment = await upgraded
+        .select(upgraded.khataRepayments)
+        .getSingle();
+    expect(repayment.amountPaise, 20000);
+    expect(repayment.kind, isNull);
+    expect(repayment.settlementId, isNull);
+    final indexes = await upgraded
+        .customSelect(
+          "SELECT name FROM sqlite_master WHERE type = 'index' "
+          "AND name LIKE '%settlement_idx'",
+        )
+        .get();
+    expect(indexes.map((row) => row.read<String>('name')).toSet(), {
+      'khata_repayments_settlement_idx',
+      'khata_entries_settlement_idx',
+    });
+    final version = await upgraded
+        .customSelect('PRAGMA user_version')
+        .getSingle();
+    expect(version.read<int>('user_version'), 5);
+  });
+}
+
+/// Removes what schema version five added.
+Future<void> reduceToVersionFour(AppDatabase database) async {
+  await database.customStatement('DROP INDEX khata_repayments_settlement_idx');
+  await database.customStatement('DROP INDEX khata_entries_settlement_idx');
+  await database.customStatement(
+    'ALTER TABLE khata_repayments DROP COLUMN settlement_id',
+  );
+  await database.customStatement(
+    'ALTER TABLE khata_repayments DROP COLUMN kind',
+  );
+  await database.customStatement(
+    'ALTER TABLE khata_entries DROP COLUMN settlement_id',
+  );
 }
 
 /// Removes what schema version four added.

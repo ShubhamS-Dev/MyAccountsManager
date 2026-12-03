@@ -14,6 +14,8 @@ import '../features/my_khata/presentation/khata_entry_form_page.dart';
 import '../features/my_khata/presentation/person_details_page.dart';
 import '../features/my_khata/presentation/person_form_page.dart';
 import '../features/my_khata/presentation/record_repayment_page.dart';
+import '../features/my_khata/presentation/settle_up_page.dart';
+import '../features/my_khata/presentation/settlement_detail_page.dart';
 import '../features/notifications/presentation/activity_center_page.dart';
 import '../features/notifications/presentation/notification_settings_page.dart';
 import '../features/recurring/presentation/recurring_page.dart';
@@ -113,9 +115,20 @@ final appRouter = GoRouter(
       ),
     ),
     GoRoute(
+      path: '/khata/people/:personId/settle',
+      builder: (context, state) =>
+          SettleUpPage(personId: state.pathParameters['personId']!),
+    ),
+    GoRoute(
       path: '/khata/people/:personId',
       builder: (context, state) =>
           PersonDetailsPage(personId: state.pathParameters['personId']!),
+    ),
+    GoRoute(
+      path: '/khata/settlements/:settlementId',
+      builder: (context, state) => SettlementDetailPage(
+        settlementId: state.pathParameters['settlementId']!,
+      ),
     ),
     GoRoute(
       path: '/khata/entries/new',

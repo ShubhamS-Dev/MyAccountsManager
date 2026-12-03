@@ -598,3 +598,62 @@ Validation status:
 - Category columns use explicit `Expense %` / `Income %` headings and fixed right-aligned numeric widths to preserve alignment for short values.
 - Version: `1.2.2+5`; About App label: `1.2.2 (build 5)`. No dependency, database schema, or migration change.
 - Validation: Flutter 3.47.9 / Dart 3.13.7 `flutter analyze --no-pub` passed with no issues; complete `flutter test --no-pub --reporter compact --timeout 2m` passed (245 tests). Dart formatting and `git diff --check` passed.
+
+## MyKhata settle up: Part A data layer (2026-12-03)
+
+- Branch: `feature/20261203/khata-settle-up`, from `development/20261128` at `58b74da`.
+- Schema 4 to 5, additive. `app_database.g.dart` was regenerated with `dart run build_runner build` (Flutter 3.47.5 locally), as earlier schema bumps did. The earlier attempt on `feature/20261201/khata-settle-up-v2` failed CI because a hand-edited generated file did not match generator output, and because of formatting; this branch does not reuse it.
+- Migration fix: the version-3 step creates the khata tables from the current definitions, so on a version-2 upgrade they already have the new columns. `addColumn` runs only when upgrading from version 3 or later; the settlement indexes are created on every path. Covered by the v2 and v4 upgrade tests.
+- Added `test/features/khata_settlement_test.dart`: planner cases (600/1,000, reverse direction, equal sides, adjust off, part payment, date eligibility, oldest first, excess), repository cases (atomic settle and undo, list/detail streams, excess entry and blocked undo, delete guards, zero-cash settlement, totals), CSV and statement output.
+- CI failure RCA (pre-existing, found locally): `History Top pill appears after scrolling` and `History day cards keep rows visible` seeded rows by subtracting days from today. History opens on the current month, so from the 1st to about the 24th of a month the older rows fell outside it and the tests failed on the base branch too. The seeded dates are now clamped to the current month, and the Top-pill test seeds 40 rows so the list still scrolls past the pill threshold. Test-only change.
+- Validation: local `dart format`, `flutter analyze --no-pub` (no issues) and `flutter test --no-pub` (all passed). GitHub Actions pending until push.
+
+## MyKhata settle up: Part B screens (2026-12-03)
+
+- Added `SettleUpPage` (`/khata/people/:id/settle`) and `SettlementDetailPage` (`/khata/settlements/:id`), reusing AppCard, PrimaryButton, AmountFormField, DateShortcutField, StickyActionBar, FormErrorBanner, UnsavedChangesGuard and confirmAction. The amount follows the live net until the user types their own; the controller is updated after the frame to avoid rebuilding during build.
+- Person Details: hero states, even-but-open warning, Settle up and Add payment ordering, net-based reminder, latest-settlement card and Entries / Settlements chips (the ledger section is a small stateful widget for the chip choice).
+- `KhataEntryTile` pills and `NetPositionLabel.evenButOpen`. `StatusPill` gained an optional fill, the `adjusted` variant and an ellipsizing label: "Received in full" overflowed the trailing column at large text sizes.
+- Tokens added to `AppColors`: `settledGradient`, `evenOpenGradient`, `warning` / `warningTextLight` (with `colorScheme.warningText`). `confirmAction` gained `cancelLabel`. No new packages.
+- Tests: `test/features/khata_settle_up_widget_test.dart` runs the screens on a real in-memory database behind a test GoRouter (600/1,000/400 math, preview, live recompute on amount, switch and date, extra-amount dialog and new entry, zero-cash settlement, hidden amounts, Undo from the SnackBar and from Settlement detail, Person Details states, reminder amount, chips, tile pills, people-list pill). Live Drift streams leave cleanup timers, so each test unmounts the tree inside its body.
+- `khata_reminders_and_export_test.dart` stubs the new settlements stream next to its other Person Details stubs; without it the live stream left a pending timer.
+- Validation: local `dart format`, `flutter analyze --no-pub` and `flutter test --no-pub` all passed. GitHub Actions pending until push.
+
+## MyKhata settle up: Part C Entry details, Add payment, wording (2026-12-03)
+
+- `KhataEntryDetailsPage` rebuilt per the mockups: app-bar Edit/Delete icons (Delete disabled with payments), new header, Settle up hint from the person's open entries, payments list with cash/adjusted rows and settlement links, settlement info card and the locked footnote. The top-up dialog is unchanged apart from "what is still due" in its help text.
+- `RecordRepaymentPage`: direction titles, header lines, Settle up banner, After saving card (entry and balance; person level shows the balance only) and the amount-aware Save label. Overpayment, oldest-first allocation and Undo are unchanged; the overpay confirm button reads "Save extra" and the SnackBar "Payment saved".
+- Wording: user-visible strings only. Repository StateError messages, the statement heading and its part-paid line were reworded. Class, file, provider, table and route names are unchanged.
+- Out of scope and unchanged: the entry form's "already repaid" hint and validation text, the Export page caption ("Entries and repayments"), the CSV `Record` / `Repayment` / `Outstanding (INR)` labels, notification texts, and Settlement detail's "payment record", which the spec gives word for word.
+- Tests: `test/features/khata_entry_details_widget_test.dart` (both directions, open and settled, net hint, signed rows, adjusted subtitle, settlement rows without remove, info card, app-bar icons, delete disabled, Add payment titles, banner, After saving and hidden save label). Updated the existing tests that assert renamed strings.
+- Validation: local `dart format`, `flutter analyze --no-pub` and `flutter test --no-pub` (285 tests) passed. GitHub Actions pending until push.
+
+## MyKhata settle up: code review fixes (2026-12-03)
+
+- Review of the three commits found seven issues; all were confirmed against the code and fixed. Repo conventions checked: `agent.md` (no CLAUDE.md exists), `analysis_options.yaml`, `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`.
+- Adjust off: `planKhataSettlement` now defaults cash to the ceiling (net when adjusting, larger side's total otherwise), and the page shows the ceiling in the total row. The user approved this change to brief 2.2 because the net default left both sides partly open.
+- Equal sides: the switch is hidden and adjusting always applies; Save is disabled whenever the plan changes nothing.
+- Notes: with no cash row the note is stored on the first adjustment row and read back by the settlement streams and the statement.
+- Extra entry: `deleteEntry`, `updateEntry` and `topUpEntry` reject entries with a settlement id ("Undo the settlement first."). Entry details hides Edit and Add more and disables Delete for them.
+- Undo: "Undo the later settlement first." when the extra entry's payments belong to another settlement.
+- Settlement detail: `KhataSettlementLine.dueBeforePaise` / `clearedEntry` come from the payments recorded before the settlement, so "the remaining" wording is fixed at save time.
+- Person Details: "neither entry" only for exactly two open entries, otherwise "none of them".
+- Tests added for each fix; the planner adjust-off test now expects the larger-side default. Local `dart format`, `flutter analyze --no-pub` and `flutter test --no-pub` (292 tests) passed. Android build not run locally.
+
+## MyKhata settle up: second review fixes (2026-12-03)
+
+- Second review reported seven findings. Five fixed; two kept as the brief specifies (below).
+- Privacy: Settle up pre-filled the amount field with the unmasked net while amounts were hidden. The field now stays empty with a "Full amount" hint; an untouched empty field pays the plan's default amount. Toggling hidden while the field is untouched follows along.
+- Settlement integrity: `topUpEntry` and amount changes in `updateEntry` are rejected for entries with active settlement rows ("Undo the settlement first."), so the settlement math stays true. Entry details hides Add more for them.
+- `updateEntry` rejects an entry date after the earliest active payment ("Entry date cannot be after its first payment."). This gap predates the feature.
+- Settle up checks `mounted` before `setState` in its error handlers.
+- `recordSettlement` rejects zero cash when the plan leaves something to pay ("Enter an amount greater than zero."); the negative-amount ArgumentError text is corrected.
+- Kept: the Person Details reminder shows only when the net is positive and uses the net (brief 3.4). The statement's "against" line shows each entry's amount (the brief's example); the top-up and amount guard above keeps that amount stable.
+- Tests: repository tests for each guard; the hidden-amounts widget test now checks the empty field, the hint and a full settlement. Local `dart format`, `flutter analyze --no-pub`, `flutter test --no-pub` (295 tests) and `build_runner` (no changes) passed.
+
+## MyKhata settle up: follow-up to the second review (2026-12-03)
+
+- Hidden amounts: hint "Leave empty to settle full amount"; while the field is empty the button reads "Settle full amount · Paid to <Name>" / "Received from <Name>", so the full-amount outcome is visible before saving.
+- Statement: the second line of a settlement block reads "Against entry total: Teshto ₹1,000" ("totals" for several entries). Amounts are still the full entry amounts, as the brief specifies; the label separates them from the adjusted amounts above. This changes the brief's literal example ("against Teshto ₹1,000") at the user's request.
+- Reminder: checked against brief 3.4 ("shown only when NET > 0 ... uses the NET amount ... hide it otherwise"). Kept net-based.
+- Regression coverage audit of both reviews: every fix has a test except the `mounted` checks in Settle up error handlers (no reliable way to dispose mid-save in a widget test) and the disabled Save button (unreachable in the UI once equal sides hide the switch; the equal-sides test covers that path). Added: hidden typed/cleared button label, plural statement totals, Add more hidden on a part-settled entry.
+- Local `dart format`, `flutter analyze --no-pub`, `flutter test --no-pub` (297 tests) and `build_runner` (no changes) passed.

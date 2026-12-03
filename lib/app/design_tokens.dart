@@ -19,6 +19,16 @@ abstract final class AppColors {
   static const darkText = Color(0xFFF4F5FA);
 
   static const heroGradient = [primary, violet];
+
+  /// MyKhata person hero when everything is settled (dark emerald).
+  static const settledGradient = [Color(0xFF065F46), Color(0xFF047857)];
+
+  /// MyKhata person hero when both sides cancel out but entries are open.
+  static const evenOpenGradient = [Color(0xFF7C2D12), Color(0xFFC2410C)];
+
+  /// Warning fill (amber) and its light-theme text tone.
+  static const warning = Color(0xFFF59E0B);
+  static const warningTextLight = Color(0xFF92400E);
   static const accountGradients = [
     [Color(0xFF3730A3), Color(0xFF6D5CE8)],
     [Color(0xFF047857), Color(0xFF10B981)],
@@ -60,6 +70,10 @@ extension SemanticTextColors on ColorScheme {
   Color get negativeText => brightness == Brightness.dark
       ? AppColors.negative
       : AppColors.negativeTextLight;
+
+  Color get warningText => brightness == Brightness.dark
+      ? AppColors.warning
+      : AppColors.warningTextLight;
 }
 
 /// Black or white, whichever reads better on [background].
