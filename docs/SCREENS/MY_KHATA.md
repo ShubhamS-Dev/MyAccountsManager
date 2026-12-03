@@ -55,10 +55,25 @@ Name (required), phone, note, colour, with a live avatar preview.
 Order: direction selector, Person, Date, Note, Amount, optional Due date. In edit mode, person and direction are fixed, and the amount must stay above what has been repaid.
 
 ## Entry Details (`/khata/entries/:id`)
-Outstanding amount, repayment progress, details, and repayment history. Open entries offer Record repayment, Edit, and Delete (only when no repayments exist). Repayments on open entries can be removed; settled entries are locked.
+- App bar "Entry details" with Edit and Delete icons while the entry is open. Delete is disabled once it has payments ("Undo or remove its payments first").
+- Header: "<Name> owes you" / "You owe <Name>" with what is still due and a To get / To give pill (Overdue too when late), or "Received in full" / "Paid in full" with the total once settled. Progress bar with "Received ₹X" / "Paid ₹X" of the total.
+- When the person has open entries in the other direction, a tinted card such as "Test also owes you ₹600 · Settle up to adjust it and pay only ₹400." opens Settle up.
+- Open entries: primary "Received from <Name>" / "Paid to <Name>", then a full-width "Add more to this entry" (top-up dialog).
+- Details card: Person, Type, Date, Due date, Note.
+- Payments: cash rows show a signed amount (+₹200 Received, −₹400 Paid) with "<date> · <note or Received from / Paid to <Name>>". Adjusted rows show the amount, an Adjusted pill and "<date> · Against “Testing” ₹500 and “Test” ₹100" (two named, then "and N more"). Rows from a settlement open it and have no remove button; plain payments keep the remove rule (on a settled entry only the latest).
+- Part of a settlement: a card "Part of a settlement on DD MMM · It also settled N other entries with <Name>." with View. Settled entries are locked; the footnote says to open the settlement to undo it, or to remove the latest payment when the last payment was a plain one.
+- Empty: "No payments received yet" / "No payments made yet".
 
-## Record Repayment (`/khata/entries/:id/repay`)
-Amount with Full and Half shortcuts, a date that cannot be before the entry date, and a note. Amounts above the outstanding amount are rejected in the form and in the repository.
+## Add payment (`/khata/entries/:id/repay`, `/khata/people/:id/repay`)
+- Title "Received from <Name>" / "Paid to <Name>" for one entry; "Add payment" for a person (with They paid you / You paid them when both directions are open).
+- Header "<Name> is paying you back" / "You are paying <Name> back" with "₹X to get" / "₹X to give" (person level: "across N entries").
+- When the person has open entries in the other direction, a Settle up banner as on Entry details.
+- Amount with Full and Half shortcuts. Once an amount is typed, an After saving card shows "This entry" (old due amount struck through, then the new amount or Settled; entry level only) and "Balance with <Name>" (for example "You'll give ₹400 → ₹0"). If both sides would still be open at a zero balance it adds "₹600 each way would still be open. Use Settle up to clear them together." The How this is applied rows (person level) and the extra line follow.
+- An amount above what is due is not rejected: the user confirms it, everything due is settled oldest first, and the extra is saved as a new entry in the opposite direction. Undo is offered after saving.
+- Date "Received on" / "Paid on", not before the oldest eligible entry. Optional note. Save reads "Save payment" until a valid amount is typed, then "Save · Received ₹X" / "Save · Paid ₹X" (no amount when amounts are hidden).
+
+## Wording
+The app never shows "repay", "repayment", "outstanding", "record" or "offset" on MyKhata screens it owns; it says payment, to get / to give, Add payment and Adjusted. Class, table and route names keep their original names.
 
 ## Deferred
 Installment schedules, reopening settled entries, a MyKhata Trash UI, attachments, and reports.

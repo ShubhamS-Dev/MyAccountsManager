@@ -409,7 +409,7 @@ void main() {
           isA<StateError>().having(
             (e) => e.message,
             'message',
-            contains('Remove the repayments first.'),
+            contains('Remove the payments first.'),
           ),
         ),
       );

@@ -53,7 +53,15 @@ class _RecordRepaymentPageState extends ConsumerState<RecordRepaymentPage> {
   String? _error;
 
   bool get _forEntry => widget.entryId != null;
-  String get _title => _forEntry ? 'Record repayment' : 'Record payment';
+
+  /// Entry level: "Received from <Name>" / "Paid to <Name>". Person level,
+  /// and while loading: "Add payment".
+  String _titleFor(KhataEntryItem? entry) => !_forEntry || entry == null
+      ? 'Add payment'
+      : entry.isLent
+      ? 'Received from ${entry.personName}'
+      : 'Paid to ${entry.personName}';
+  String get _title => 'Add payment';
 
   static DateTime _today() {
     final now = DateTime.now();
@@ -113,9 +121,9 @@ class _RecordRepaymentPageState extends ConsumerState<RecordRepaymentPage> {
         title: 'More than the amount due',
         message:
             '${money(plan.excessPaise)} is more than what is due. Everything '
-            'due will be settled and the extra recorded as a new entry: '
+            'due will be settled and the extra saved as a new entry: '
             '${direction == khataLent ? 'you owe $personName' : '$personName owes you'}.',
-        confirmLabel: 'Record extra',
+        confirmLabel: 'Save extra',
       );
       if (!confirmed || !mounted) return;
     } else if (settlesAll) {
@@ -125,7 +133,7 @@ class _RecordRepaymentPageState extends ConsumerState<RecordRepaymentPage> {
             ? 'Settle this entry?'
             : 'Settle ${open.length} entries?',
         message:
-            'This payment clears the full outstanding amount and marks '
+            'This payment clears everything due and marks '
             '${open.length == 1 ? 'the entry' : 'every open entry'} as settled.',
         confirmLabel: 'Settle',
       );
@@ -151,7 +159,7 @@ class _RecordRepaymentPageState extends ConsumerState<RecordRepaymentPage> {
           ? 'Settled, extra saved as a new entry'
           : settlesAll
           ? (result.settledCount == 1 ? 'Entry settled' : 'All entries settled')
-          : 'Payment recorded';
+          : 'Payment saved';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(message),
@@ -211,7 +219,7 @@ class _RecordRepaymentPageState extends ConsumerState<RecordRepaymentPage> {
             appBar: AppBar(title: Text(_title)),
             body: const Center(
               child: EmptyState(
-                title: 'Nothing to repay',
+                title: 'Nothing to pay',
                 message: 'Everything is settled or no longer exists.',
                 icon: Icons.verified_outlined,
               ),
@@ -258,9 +266,61 @@ class _RecordRepaymentPageState extends ConsumerState<RecordRepaymentPage> {
     final amount = parseAmountPaise(_amountController.text);
     final plan = amount == null || amount <= 0 ? null : _plan(items, direction);
     final lent = direction == khataLent;
+    final title = _titleFor(_forEntry ? mine.first : null);
+
+    // Everything open with this person, for the net and the Settle up hint.
+    // The page's own items win, so the entry is counted even before the
+    // person's list loads.
+    final personItems = {
+      for (final item
+          in ref.watch(khataEntriesProvider(personId)).valueOrNull ??
+              const <KhataEntryItem>[])
+        item.entry.id: item,
+      for (final item in items) item.entry.id: item,
+    }.values.where((item) => !item.isSettled);
+    var receivable = 0;
+    var payable = 0;
+    for (final item in personItems) {
+      if (item.isLent) {
+        receivable += item.outstandingPaise;
+      } else {
+        payable += item.outstandingPaise;
+      }
+    }
+    final net = receivable - payable;
+    final opposite = lent ? payable : receivable;
+    String netText(int value) => value == 0
+        ? money(0)
+        : value > 0
+        ? "You'll get ${money(value)}"
+        : "You'll give ${money(-value)}";
+    final settleHint = opposite <= 0
+        ? null
+        : lent
+        ? 'You also owe $personName ${money(opposite)}. Settle up to adjust '
+              'it; ${net < 0
+                  ? 'you pay ${money(-net)}'
+                  : net > 0
+                  ? '$personName pays you ${money(net)}'
+                  : 'nothing is left to pay'}.'
+        : '$personName also owes you ${money(opposite)}. Settle up to adjust '
+              'it${net < 0
+                  ? ' and pay only ${money(-net)}'
+                  : net > 0
+                  ? '. $personName pays you ${money(net)}'
+                  : '. Nothing is left to pay'}.';
+    final applied = plan?.appliedPaise ?? 0;
+    final excess = plan?.excessPaise ?? 0;
+    final newNet = lent ? net - applied - excess : net + applied + excess;
+    final receivableAfter = lent ? receivable - applied : receivable + excess;
+    final payableAfter = lent ? payable + excess : payable - applied;
+    final saveLabel = plan == null || amount! > khataMaxAmountPaise
+        ? 'Save payment'
+        : 'Save · ${lent ? 'Received' : 'Paid'}'
+              '${hidden ? '' : ' ${MoneyFormatter.formatPaise(amount)}'}';
 
     return Scaffold(
-      appBar: AppBar(title: Text(_title)),
+      appBar: AppBar(title: Text(title)),
       body: Form(
         key: _formKey,
         onChanged: () => setState(() {}),
@@ -313,9 +373,10 @@ class _RecordRepaymentPageState extends ConsumerState<RecordRepaymentPage> {
                         ),
                         Builder(
                           builder: (context) {
+                            final side = lent ? 'to get' : 'to give';
                             final text = _forEntry
-                                ? 'Outstanding ${money(totalDue)} of ${money(mine.first.entry.amountPaise)}'
-                                : 'Due ${money(totalDue)} across ${mine.length} ${mine.length == 1 ? 'entry' : 'entries'}';
+                                ? '${money(totalDue)} $side'
+                                : '${money(totalDue)} $side across ${mine.length} ${mine.length == 1 ? 'entry' : 'entries'}';
                             return Text(
                               text,
                               semanticsLabel: maskedAmountSemantics(text),
@@ -331,6 +392,18 @@ class _RecordRepaymentPageState extends ConsumerState<RecordRepaymentPage> {
                 ],
               ),
             ),
+            if (settleHint != null) ...[
+              const SizedBox(height: AppSpacing.sm + 4),
+              KhataInfoCard(
+                key: const ValueKey('khata-payment-settle-hint'),
+                color: AppColors.primary,
+                textColor: scheme.onPrimaryContainer,
+                icon: Icons.swap_horiz_rounded,
+                text: settleHint,
+                actionLabel: 'Settle up',
+                onTap: () => context.push('/khata/people/$personId/settle'),
+              ),
+            ],
             const SizedBox(height: AppSpacing.lg),
             const FieldHeading(title: 'Amount'),
             AmountFormField(
@@ -373,6 +446,21 @@ class _RecordRepaymentPageState extends ConsumerState<RecordRepaymentPage> {
             ),
             if (plan != null) ...[
               const SizedBox(height: AppSpacing.md),
+              _AfterSaving(
+                entry: _forEntry ? mine.first : null,
+                entryAfterPaise: _forEntry
+                    ? mine.first.outstandingPaise - applied
+                    : 0,
+                personName: personName,
+                netBefore: netText(net),
+                netAfter: netText(newNet),
+                openEachWay:
+                    newNet == 0 && receivableAfter > 0 && payableAfter > 0
+                    ? money(receivableAfter)
+                    : null,
+                hidden: hidden,
+              ),
+              const SizedBox(height: AppSpacing.sm),
               _PaymentPreview(
                 plan: plan,
                 hidden: hidden,
@@ -412,7 +500,7 @@ class _RecordRepaymentPageState extends ConsumerState<RecordRepaymentPage> {
       ),
       bottomNavigationBar: StickyActionBar(
         child: PrimaryButton(
-          label: _forEntry ? 'Save repayment' : 'Save payment',
+          label: saveLabel,
           icon: Icons.check_rounded,
           gradient: AppColors.heroGradient,
           loading: _saving,
@@ -423,6 +511,133 @@ class _RecordRepaymentPageState extends ConsumerState<RecordRepaymentPage> {
             personName: personName,
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// "After saving": this entry's new due amount and the new balance with the
+/// person.
+class _AfterSaving extends StatelessWidget {
+  const _AfterSaving({
+    required this.entry,
+    required this.entryAfterPaise,
+    required this.personName,
+    required this.netBefore,
+    required this.netAfter,
+    required this.openEachWay,
+    required this.hidden,
+  });
+
+  /// The entry being paid; null at person level.
+  final KhataEntryItem? entry;
+  final int entryAfterPaise;
+  final String personName;
+  final String netBefore;
+  final String netAfter;
+
+  /// Amount still open on each side when the balance ends at zero.
+  final String? openEachWay;
+  final bool hidden;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    String money(int paise) =>
+        hidden ? hiddenAmountMask : MoneyFormatter.formatPaise(paise);
+    final style = AppTypography.metadata.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+    Widget row(String label, Widget change) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Text(label, style: AppTypography.supporting),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Align(alignment: Alignment.centerRight, child: change),
+          ),
+        ],
+      ),
+    );
+    final item = entry;
+    return Container(
+      key: const ValueKey('khata-payment-after-saving'),
+      padding: const EdgeInsets.all(AppSpacing.sm + 4),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: .5),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'AFTER SAVING',
+            style: AppTypography.metadata.copyWith(
+              color: scheme.onSurfaceVariant,
+              letterSpacing: 1,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          if (item != null)
+            row(
+              'This entry',
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: money(item.outstandingPaise),
+                      style: style.copyWith(
+                        decoration: TextDecoration.lineThrough,
+                      ),
+                    ),
+                    TextSpan(text: ' → ', style: style),
+                    TextSpan(
+                      text: entryAfterPaise <= 0
+                          ? 'Settled'
+                          : '${money(entryAfterPaise)} ${item.isLent ? 'to get' : 'to give'}',
+                      style: AppTypography.supporting.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: entryAfterPaise <= 0
+                            ? scheme.positiveText
+                            : khataDirectionColor(
+                                context,
+                                item.entry.direction,
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
+                textAlign: TextAlign.end,
+              ),
+            ),
+          row(
+            'Balance with $personName',
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: '$netBefore → ', style: style),
+                  TextSpan(
+                    text: netAfter,
+                    style: AppTypography.supporting.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+              textAlign: TextAlign.end,
+            ),
+          ),
+          if (openEachWay != null) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              '$openEachWay each way would still be open. Use Settle up to '
+              'clear them together.',
+              style: style,
+            ),
+          ],
+        ],
       ),
     );
   }

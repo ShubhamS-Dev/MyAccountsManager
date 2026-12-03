@@ -545,7 +545,7 @@ class _LedgerSectionState extends ConsumerState<_LedgerSection> {
                   child: EmptyState(
                     title: 'No entries yet',
                     message:
-                        'Record money you gave to or got from ${widget.personName}.',
+                        'Add money you gave to or got from ${widget.personName}.',
                     icon: Icons.receipt_long_outlined,
                   ),
                 );

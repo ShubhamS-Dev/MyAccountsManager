@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### MyKhata settle up: Entry details, Add payment and wording (2026-12-03)
+- Entry details: Edit and Delete in the app bar, Received / Paid in full header, To get / To give pill, Settle up hint, "Received from" / "Paid to" primary action and a full-width Add more to this entry.
+- Payments list: signed cash rows with Received / Paid pills, Adjusted rows naming the entries they were cancelled against, settlement rows that open the settlement and cannot be removed one by one, and a "Part of a settlement" card.
+- Add payment: direction titles, Settle up banner and an After saving card with the entry and the balance with the person; the Save label names the amount.
+- User-facing wording: payment instead of repayment, to get / to give instead of outstanding, Add payment instead of Record payment, also in repository messages and statements.
+
 ### MyKhata settle up: Settle up, Settlement detail, Person Details (2026-12-03)
 - New Settle up screen: adjusts what both sides cancel and pays the difference in one step, with a live per-entry preview, an Adjust switch, date eligibility, an extra-amount confirmation and Undo.
 - New Settlement detail screen with the math, both sides, a plain-language note and Undo settlement.

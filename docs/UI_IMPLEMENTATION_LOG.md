@@ -617,3 +617,12 @@ Validation status:
 - Tests: `test/features/khata_settle_up_widget_test.dart` runs the screens on a real in-memory database behind a test GoRouter (600/1,000/400 math, preview, live recompute on amount, switch and date, extra-amount dialog and new entry, zero-cash settlement, hidden amounts, Undo from the SnackBar and from Settlement detail, Person Details states, reminder amount, chips, tile pills, people-list pill). Live Drift streams leave cleanup timers, so each test unmounts the tree inside its body.
 - `khata_reminders_and_export_test.dart` stubs the new settlements stream next to its other Person Details stubs; without it the live stream left a pending timer.
 - Validation: local `dart format`, `flutter analyze --no-pub` and `flutter test --no-pub` all passed. GitHub Actions pending until push.
+
+## MyKhata settle up: Part C Entry details, Add payment, wording (2026-12-03)
+
+- `KhataEntryDetailsPage` rebuilt per the mockups: app-bar Edit/Delete icons (Delete disabled with payments), new header, Settle up hint from the person's open entries, payments list with cash/adjusted rows and settlement links, settlement info card and the locked footnote. The top-up dialog is unchanged apart from "what is still due" in its help text.
+- `RecordRepaymentPage`: direction titles, header lines, Settle up banner, After saving card (entry and balance; person level shows the balance only) and the amount-aware Save label. Overpayment, oldest-first allocation and Undo are unchanged; the overpay confirm button reads "Save extra" and the SnackBar "Payment saved".
+- Wording: user-visible strings only. Repository StateError messages, the statement heading and its part-paid line were reworded. Class, file, provider, table and route names are unchanged.
+- Out of scope and unchanged: the entry form's "already repaid" hint and validation text, the Export page caption ("Entries and repayments"), the CSV `Record` / `Repayment` / `Outstanding (INR)` labels, notification texts, and Settlement detail's "payment record", which the spec gives word for word.
+- Tests: `test/features/khata_entry_details_widget_test.dart` (both directions, open and settled, net hint, signed rows, adjusted subtitle, settlement rows without remove, info card, app-bar icons, delete disabled, Add payment titles, banner, After saving and hidden save label). Updated the existing tests that assert renamed strings.
+- Validation: local `dart format`, `flutter analyze --no-pub` and `flutter test --no-pub` (285 tests) passed. GitHub Actions pending until push.

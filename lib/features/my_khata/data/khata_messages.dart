@@ -50,7 +50,8 @@ abstract final class KhataMessages {
       final parts = [
         '${DateOnly.format(item.entry.entryDate)}  $verb ${money(item.entry.amountPaise)}',
         if (item.repaidPaise > 0 && !item.isSettled)
-          'repaid ${money(item.repaidPaise)}, ${money(item.outstandingPaise)} left',
+          '${item.isLent ? 'received' : 'paid'} ${money(item.repaidPaise)}, '
+              '${money(item.outstandingPaise)} ${item.isLent ? 'to get' : 'to give'}',
         if (!item.isSettled && item.entry.dueDate != null)
           'due ${DateOnly.format(item.entry.dueDate!)}'
               '${item.entry.dueDate! < today ? ' (overdue)' : ''}',
@@ -76,7 +77,7 @@ abstract final class KhataMessages {
       if (settled.isNotEmpty) ...['', 'Settled', ...settled.map(line)],
       if (repayments.isNotEmpty) ...[
         '',
-        'Repayments',
+        'Payments',
         ..._paymentLines(name.trim(), repayments, byId),
       ],
       '',

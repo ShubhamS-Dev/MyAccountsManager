@@ -745,13 +745,11 @@ class KhataRepository {
         throw StateError('Settled entries cannot be edited.');
       }
       if (amountPaise < repaid) {
-        throw StateError(
-          'Amount cannot be less than the amount already repaid.',
-        );
+        throw StateError('Amount cannot be less than the amount already paid.');
       }
       if (amountPaise == repaid) {
         throw StateError(
-          'Use Record repayment to settle an entry instead of editing it.',
+          'Use Add payment to settle an entry instead of editing it.',
         );
       }
       await (_database.update(
@@ -787,7 +785,7 @@ class KhataRepository {
       }
       if (await _repaidPaise(entryId) > 0) {
         throw StateError(
-          'Entries with repayments cannot be deleted. Remove the repayments first.',
+          'Entries with payments cannot be deleted. Remove the payments first.',
         );
       }
       final now = _now();
@@ -814,10 +812,10 @@ class KhataRepository {
         throw StateError('This entry is already settled.');
       }
       if (amountPaise > outstanding) {
-        throw StateError('Repayment cannot exceed the outstanding amount.');
+        throw StateError('Payment cannot be more than what is due.');
       }
       if (repaymentDate < entry.entryDate) {
-        throw StateError('Repayment date cannot be before the entry date.');
+        throw StateError('Payment date cannot be before the entry date.');
       }
       final now = _now();
       final id = _uuid.v4();
@@ -848,7 +846,7 @@ class KhataRepository {
                 ..where((row) => row.id.equals(repaymentId))
                 ..where((row) => row.deletedAt.isNull()))
               .getSingleOrNull();
-      if (repayment == null) throw StateError('Repayment not found.');
+      if (repayment == null) throw StateError('Payment not found.');
       if (repayment.settlementId != null) {
         throw StateError(
           'This payment is part of a settlement. Undo the settlement instead.',
@@ -859,7 +857,7 @@ class KhataRepository {
         final latest = await latestRepaymentId(entry.id);
         if (latest != repaymentId) {
           throw StateError(
-            'Only the most recent repayment can be removed from a settled entry.',
+            'Only the most recent payment can be removed from a settled entry.',
           );
         }
       }
