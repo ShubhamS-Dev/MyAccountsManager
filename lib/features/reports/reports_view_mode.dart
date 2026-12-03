@@ -29,3 +29,17 @@ class ReportsViewModeNotifier extends Notifier<String> {
         .setValue(reportsViewModeSettingKey, mode);
   }
 }
+
+/// Bumped by Home's expense card; Reports' Simple view resets to the current
+/// month's expenses for all accounts whenever this changes.
+final reportsCurrentMonthRequestProvider =
+    NotifierProvider<ReportsCurrentMonthRequest, int>(
+      ReportsCurrentMonthRequest.new,
+    );
+
+class ReportsCurrentMonthRequest extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void request() => state++;
+}

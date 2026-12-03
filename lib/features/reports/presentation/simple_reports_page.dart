@@ -37,6 +37,24 @@ class _SimpleReportsPageState extends ConsumerState<SimpleReportsPage> {
   int? _anchor;
   String? _accountId;
   bool _categoryIncome = false;
+  final _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  /// Home's expense card opens this view on the current month's expenses.
+  void _showCurrentMonth() {
+    setState(() {
+      _period = SimpleReportPeriod.month;
+      _anchor = null;
+      _accountId = null;
+      _categoryIncome = false;
+    });
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
+  }
 
   Future<void> _chooseAccount(List<AccountRow> accounts) async {
     final selected = await showModalBottomSheet<String?>(
@@ -161,6 +179,9 @@ class _SimpleReportsPageState extends ConsumerState<SimpleReportsPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(reportsCurrentMonthRequestProvider, (_, __) {
+      _showCurrentMonth();
+    });
     final today = ref.watch(todayProvider);
     final anchor = _anchor ?? today;
     final history = ref.watch(
@@ -233,6 +254,7 @@ class _SimpleReportsPageState extends ConsumerState<SimpleReportsPage> {
             : '';
 
         return ListView(
+          controller: _scrollController,
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.md,
             AppSpacing.sm,

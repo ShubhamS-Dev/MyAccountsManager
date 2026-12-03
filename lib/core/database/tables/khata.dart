@@ -35,6 +35,10 @@ class KhataEntries extends Table {
   IntColumn get updatedAt => integer()();
   IntColumn get deletedAt => integer().nullable()();
 
+  /// Set on the extra entry a settlement creates for an amount above what
+  /// was due, so undoing the settlement removes it too.
+  TextColumn get settlementId => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 
@@ -55,6 +59,13 @@ class KhataRepayments extends Table {
   IntColumn get createdAt => integer()();
   IntColumn get updatedAt => integer()();
   IntColumn get deletedAt => integer().nullable()();
+
+  /// `cash` or `adjustment` (cancelled against an entry in the other
+  /// direction by a settlement). Null means cash.
+  TextColumn get kind => text().nullable()();
+
+  /// Groups every row written by one settlement so it can be undone together.
+  TextColumn get settlementId => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};

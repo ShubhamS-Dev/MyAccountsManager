@@ -3074,6 +3074,17 @@ class $KhataEntriesTable extends KhataEntries
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _settlementIdMeta = const VerificationMeta(
+    'settlementId',
+  );
+  @override
+  late final GeneratedColumn<String> settlementId = GeneratedColumn<String>(
+    'settlement_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3086,6 +3097,7 @@ class $KhataEntriesTable extends KhataEntries
     createdAt,
     updatedAt,
     deletedAt,
+    settlementId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3173,6 +3185,15 @@ class $KhataEntriesTable extends KhataEntries
         deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
       );
     }
+    if (data.containsKey('settlement_id')) {
+      context.handle(
+        _settlementIdMeta,
+        settlementId.isAcceptableOrUnknown(
+          data['settlement_id']!,
+          _settlementIdMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -3222,6 +3243,10 @@ class $KhataEntriesTable extends KhataEntries
         DriftSqlType.int,
         data['${effectivePrefix}deleted_at'],
       ),
+      settlementId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}settlement_id'],
+      ),
     );
   }
 
@@ -3244,6 +3269,10 @@ class KhataEntryRow extends DataClass implements Insertable<KhataEntryRow> {
   final int createdAt;
   final int updatedAt;
   final int? deletedAt;
+
+  /// Set on the extra entry a settlement creates for an amount above what
+  /// was due, so undoing the settlement removes it too.
+  final String? settlementId;
   const KhataEntryRow({
     required this.id,
     required this.personId,
@@ -3255,6 +3284,7 @@ class KhataEntryRow extends DataClass implements Insertable<KhataEntryRow> {
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
+    this.settlementId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3275,6 +3305,9 @@ class KhataEntryRow extends DataClass implements Insertable<KhataEntryRow> {
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<int>(deletedAt);
     }
+    if (!nullToAbsent || settlementId != null) {
+      map['settlement_id'] = Variable<String>(settlementId);
+    }
     return map;
   }
 
@@ -3294,6 +3327,9 @@ class KhataEntryRow extends DataClass implements Insertable<KhataEntryRow> {
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
+      settlementId: settlementId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(settlementId),
     );
   }
 
@@ -3313,6 +3349,7 @@ class KhataEntryRow extends DataClass implements Insertable<KhataEntryRow> {
       createdAt: serializer.fromJson<int>(json['createdAt']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
       deletedAt: serializer.fromJson<int?>(json['deletedAt']),
+      settlementId: serializer.fromJson<String?>(json['settlementId']),
     );
   }
   @override
@@ -3329,6 +3366,7 @@ class KhataEntryRow extends DataClass implements Insertable<KhataEntryRow> {
       'createdAt': serializer.toJson<int>(createdAt),
       'updatedAt': serializer.toJson<int>(updatedAt),
       'deletedAt': serializer.toJson<int?>(deletedAt),
+      'settlementId': serializer.toJson<String?>(settlementId),
     };
   }
 
@@ -3343,6 +3381,7 @@ class KhataEntryRow extends DataClass implements Insertable<KhataEntryRow> {
     int? createdAt,
     int? updatedAt,
     Value<int?> deletedAt = const Value.absent(),
+    Value<String?> settlementId = const Value.absent(),
   }) => KhataEntryRow(
     id: id ?? this.id,
     personId: personId ?? this.personId,
@@ -3354,6 +3393,7 @@ class KhataEntryRow extends DataClass implements Insertable<KhataEntryRow> {
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    settlementId: settlementId.present ? settlementId.value : this.settlementId,
   );
   KhataEntryRow copyWithCompanion(KhataEntriesCompanion data) {
     return KhataEntryRow(
@@ -3369,6 +3409,9 @@ class KhataEntryRow extends DataClass implements Insertable<KhataEntryRow> {
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      settlementId: data.settlementId.present
+          ? data.settlementId.value
+          : this.settlementId,
     );
   }
 
@@ -3384,7 +3427,8 @@ class KhataEntryRow extends DataClass implements Insertable<KhataEntryRow> {
           ..write('dueDate: $dueDate, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('settlementId: $settlementId')
           ..write(')'))
         .toString();
   }
@@ -3401,6 +3445,7 @@ class KhataEntryRow extends DataClass implements Insertable<KhataEntryRow> {
     createdAt,
     updatedAt,
     deletedAt,
+    settlementId,
   );
   @override
   bool operator ==(Object other) =>
@@ -3415,7 +3460,8 @@ class KhataEntryRow extends DataClass implements Insertable<KhataEntryRow> {
           other.dueDate == this.dueDate &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
-          other.deletedAt == this.deletedAt);
+          other.deletedAt == this.deletedAt &&
+          other.settlementId == this.settlementId);
 }
 
 class KhataEntriesCompanion extends UpdateCompanion<KhataEntryRow> {
@@ -3429,6 +3475,7 @@ class KhataEntriesCompanion extends UpdateCompanion<KhataEntryRow> {
   final Value<int> createdAt;
   final Value<int> updatedAt;
   final Value<int?> deletedAt;
+  final Value<String?> settlementId;
   final Value<int> rowid;
   const KhataEntriesCompanion({
     this.id = const Value.absent(),
@@ -3441,6 +3488,7 @@ class KhataEntriesCompanion extends UpdateCompanion<KhataEntryRow> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.settlementId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   KhataEntriesCompanion.insert({
@@ -3454,6 +3502,7 @@ class KhataEntriesCompanion extends UpdateCompanion<KhataEntryRow> {
     required int createdAt,
     required int updatedAt,
     this.deletedAt = const Value.absent(),
+    this.settlementId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        personId = Value(personId),
@@ -3473,6 +3522,7 @@ class KhataEntriesCompanion extends UpdateCompanion<KhataEntryRow> {
     Expression<int>? createdAt,
     Expression<int>? updatedAt,
     Expression<int>? deletedAt,
+    Expression<String>? settlementId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3486,6 +3536,7 @@ class KhataEntriesCompanion extends UpdateCompanion<KhataEntryRow> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (settlementId != null) 'settlement_id': settlementId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3501,6 +3552,7 @@ class KhataEntriesCompanion extends UpdateCompanion<KhataEntryRow> {
     Value<int>? createdAt,
     Value<int>? updatedAt,
     Value<int?>? deletedAt,
+    Value<String?>? settlementId,
     Value<int>? rowid,
   }) {
     return KhataEntriesCompanion(
@@ -3514,6 +3566,7 @@ class KhataEntriesCompanion extends UpdateCompanion<KhataEntryRow> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      settlementId: settlementId ?? this.settlementId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3551,6 +3604,9 @@ class KhataEntriesCompanion extends UpdateCompanion<KhataEntryRow> {
     if (deletedAt.present) {
       map['deleted_at'] = Variable<int>(deletedAt.value);
     }
+    if (settlementId.present) {
+      map['settlement_id'] = Variable<String>(settlementId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -3570,6 +3626,7 @@ class KhataEntriesCompanion extends UpdateCompanion<KhataEntryRow> {
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('settlementId: $settlementId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3669,6 +3726,26 @@ class $KhataRepaymentsTable extends KhataRepayments
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _settlementIdMeta = const VerificationMeta(
+    'settlementId',
+  );
+  @override
+  late final GeneratedColumn<String> settlementId = GeneratedColumn<String>(
+    'settlement_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3679,6 +3756,8 @@ class $KhataRepaymentsTable extends KhataRepayments
     createdAt,
     updatedAt,
     deletedAt,
+    kind,
+    settlementId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3755,6 +3834,21 @@ class $KhataRepaymentsTable extends KhataRepayments
         deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
       );
     }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    }
+    if (data.containsKey('settlement_id')) {
+      context.handle(
+        _settlementIdMeta,
+        settlementId.isAcceptableOrUnknown(
+          data['settlement_id']!,
+          _settlementIdMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -3796,6 +3890,14 @@ class $KhataRepaymentsTable extends KhataRepayments
         DriftSqlType.int,
         data['${effectivePrefix}deleted_at'],
       ),
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      ),
+      settlementId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}settlement_id'],
+      ),
     );
   }
 
@@ -3815,6 +3917,13 @@ class KhataRepaymentRow extends DataClass
   final int createdAt;
   final int updatedAt;
   final int? deletedAt;
+
+  /// `cash` or `adjustment` (cancelled against an entry in the other
+  /// direction by a settlement). Null means cash.
+  final String? kind;
+
+  /// Groups every row written by one settlement so it can be undone together.
+  final String? settlementId;
   const KhataRepaymentRow({
     required this.id,
     required this.entryId,
@@ -3824,6 +3933,8 @@ class KhataRepaymentRow extends DataClass
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
+    this.kind,
+    this.settlementId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3840,6 +3951,12 @@ class KhataRepaymentRow extends DataClass
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<int>(deletedAt);
     }
+    if (!nullToAbsent || kind != null) {
+      map['kind'] = Variable<String>(kind);
+    }
+    if (!nullToAbsent || settlementId != null) {
+      map['settlement_id'] = Variable<String>(settlementId);
+    }
     return map;
   }
 
@@ -3855,6 +3972,10 @@ class KhataRepaymentRow extends DataClass
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
+      kind: kind == null && nullToAbsent ? const Value.absent() : Value(kind),
+      settlementId: settlementId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(settlementId),
     );
   }
 
@@ -3872,6 +3993,8 @@ class KhataRepaymentRow extends DataClass
       createdAt: serializer.fromJson<int>(json['createdAt']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
       deletedAt: serializer.fromJson<int?>(json['deletedAt']),
+      kind: serializer.fromJson<String?>(json['kind']),
+      settlementId: serializer.fromJson<String?>(json['settlementId']),
     );
   }
   @override
@@ -3886,6 +4009,8 @@ class KhataRepaymentRow extends DataClass
       'createdAt': serializer.toJson<int>(createdAt),
       'updatedAt': serializer.toJson<int>(updatedAt),
       'deletedAt': serializer.toJson<int?>(deletedAt),
+      'kind': serializer.toJson<String?>(kind),
+      'settlementId': serializer.toJson<String?>(settlementId),
     };
   }
 
@@ -3898,6 +4023,8 @@ class KhataRepaymentRow extends DataClass
     int? createdAt,
     int? updatedAt,
     Value<int?> deletedAt = const Value.absent(),
+    Value<String?> kind = const Value.absent(),
+    Value<String?> settlementId = const Value.absent(),
   }) => KhataRepaymentRow(
     id: id ?? this.id,
     entryId: entryId ?? this.entryId,
@@ -3907,6 +4034,8 @@ class KhataRepaymentRow extends DataClass
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    kind: kind.present ? kind.value : this.kind,
+    settlementId: settlementId.present ? settlementId.value : this.settlementId,
   );
   KhataRepaymentRow copyWithCompanion(KhataRepaymentsCompanion data) {
     return KhataRepaymentRow(
@@ -3922,6 +4051,10 @@ class KhataRepaymentRow extends DataClass
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      settlementId: data.settlementId.present
+          ? data.settlementId.value
+          : this.settlementId,
     );
   }
 
@@ -3935,7 +4068,9 @@ class KhataRepaymentRow extends DataClass
           ..write('repaymentDate: $repaymentDate, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('kind: $kind, ')
+          ..write('settlementId: $settlementId')
           ..write(')'))
         .toString();
   }
@@ -3950,6 +4085,8 @@ class KhataRepaymentRow extends DataClass
     createdAt,
     updatedAt,
     deletedAt,
+    kind,
+    settlementId,
   );
   @override
   bool operator ==(Object other) =>
@@ -3962,7 +4099,9 @@ class KhataRepaymentRow extends DataClass
           other.repaymentDate == this.repaymentDate &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
-          other.deletedAt == this.deletedAt);
+          other.deletedAt == this.deletedAt &&
+          other.kind == this.kind &&
+          other.settlementId == this.settlementId);
 }
 
 class KhataRepaymentsCompanion extends UpdateCompanion<KhataRepaymentRow> {
@@ -3974,6 +4113,8 @@ class KhataRepaymentsCompanion extends UpdateCompanion<KhataRepaymentRow> {
   final Value<int> createdAt;
   final Value<int> updatedAt;
   final Value<int?> deletedAt;
+  final Value<String?> kind;
+  final Value<String?> settlementId;
   final Value<int> rowid;
   const KhataRepaymentsCompanion({
     this.id = const Value.absent(),
@@ -3984,6 +4125,8 @@ class KhataRepaymentsCompanion extends UpdateCompanion<KhataRepaymentRow> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.settlementId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   KhataRepaymentsCompanion.insert({
@@ -3995,6 +4138,8 @@ class KhataRepaymentsCompanion extends UpdateCompanion<KhataRepaymentRow> {
     required int createdAt,
     required int updatedAt,
     this.deletedAt = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.settlementId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        entryId = Value(entryId),
@@ -4011,6 +4156,8 @@ class KhataRepaymentsCompanion extends UpdateCompanion<KhataRepaymentRow> {
     Expression<int>? createdAt,
     Expression<int>? updatedAt,
     Expression<int>? deletedAt,
+    Expression<String>? kind,
+    Expression<String>? settlementId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -4022,6 +4169,8 @@ class KhataRepaymentsCompanion extends UpdateCompanion<KhataRepaymentRow> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (kind != null) 'kind': kind,
+      if (settlementId != null) 'settlement_id': settlementId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4035,6 +4184,8 @@ class KhataRepaymentsCompanion extends UpdateCompanion<KhataRepaymentRow> {
     Value<int>? createdAt,
     Value<int>? updatedAt,
     Value<int?>? deletedAt,
+    Value<String?>? kind,
+    Value<String?>? settlementId,
     Value<int>? rowid,
   }) {
     return KhataRepaymentsCompanion(
@@ -4046,6 +4197,8 @@ class KhataRepaymentsCompanion extends UpdateCompanion<KhataRepaymentRow> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      kind: kind ?? this.kind,
+      settlementId: settlementId ?? this.settlementId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4077,6 +4230,12 @@ class KhataRepaymentsCompanion extends UpdateCompanion<KhataRepaymentRow> {
     if (deletedAt.present) {
       map['deleted_at'] = Variable<int>(deletedAt.value);
     }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (settlementId.present) {
+      map['settlement_id'] = Variable<String>(settlementId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4094,6 +4253,8 @@ class KhataRepaymentsCompanion extends UpdateCompanion<KhataRepaymentRow> {
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('kind: $kind, ')
+          ..write('settlementId: $settlementId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -7599,6 +7760,7 @@ typedef $$KhataEntriesTableCreateCompanionBuilder =
       required int createdAt,
       required int updatedAt,
       Value<int?> deletedAt,
+      Value<String?> settlementId,
       Value<int> rowid,
     });
 typedef $$KhataEntriesTableUpdateCompanionBuilder =
@@ -7613,6 +7775,7 @@ typedef $$KhataEntriesTableUpdateCompanionBuilder =
       Value<int> createdAt,
       Value<int> updatedAt,
       Value<int?> deletedAt,
+      Value<String?> settlementId,
       Value<int> rowid,
     });
 
@@ -7709,6 +7872,11 @@ class $$KhataEntriesTableFilterComposer
 
   ColumnFilters<int> get deletedAt => $composableBuilder(
     column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get settlementId => $composableBuilder(
+    column: $table.settlementId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7815,6 +7983,11 @@ class $$KhataEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get settlementId => $composableBuilder(
+    column: $table.settlementId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$KhataPeopleTableOrderingComposer get personId {
     final $$KhataPeopleTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -7876,6 +8049,11 @@ class $$KhataEntriesTableAnnotationComposer
 
   GeneratedColumn<int> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get settlementId => $composableBuilder(
+    column: $table.settlementId,
+    builder: (column) => column,
+  );
 
   $$KhataPeopleTableAnnotationComposer get personId {
     final $$KhataPeopleTableAnnotationComposer composer = $composerBuilder(
@@ -7964,6 +8142,7 @@ class $$KhataEntriesTableTableManager
                 Value<int> createdAt = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
                 Value<int?> deletedAt = const Value.absent(),
+                Value<String?> settlementId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => KhataEntriesCompanion(
                 id: id,
@@ -7976,6 +8155,7 @@ class $$KhataEntriesTableTableManager
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
+                settlementId: settlementId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -7990,6 +8170,7 @@ class $$KhataEntriesTableTableManager
                 required int createdAt,
                 required int updatedAt,
                 Value<int?> deletedAt = const Value.absent(),
+                Value<String?> settlementId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => KhataEntriesCompanion.insert(
                 id: id,
@@ -8002,6 +8183,7 @@ class $$KhataEntriesTableTableManager
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
+                settlementId: settlementId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -8107,6 +8289,8 @@ typedef $$KhataRepaymentsTableCreateCompanionBuilder =
       required int createdAt,
       required int updatedAt,
       Value<int?> deletedAt,
+      Value<String?> kind,
+      Value<String?> settlementId,
       Value<int> rowid,
     });
 typedef $$KhataRepaymentsTableUpdateCompanionBuilder =
@@ -8119,6 +8303,8 @@ typedef $$KhataRepaymentsTableUpdateCompanionBuilder =
       Value<int> createdAt,
       Value<int> updatedAt,
       Value<int?> deletedAt,
+      Value<String?> kind,
+      Value<String?> settlementId,
       Value<int> rowid,
     });
 
@@ -8197,6 +8383,16 @@ class $$KhataRepaymentsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get settlementId => $composableBuilder(
+    column: $table.settlementId,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$KhataEntriesTableFilterComposer get entryId {
     final $$KhataEntriesTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -8265,6 +8461,16 @@ class $$KhataRepaymentsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get settlementId => $composableBuilder(
+    column: $table.settlementId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$KhataEntriesTableOrderingComposer get entryId {
     final $$KhataEntriesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -8322,6 +8528,14 @@ class $$KhataRepaymentsTableAnnotationComposer
 
   GeneratedColumn<int> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get settlementId => $composableBuilder(
+    column: $table.settlementId,
+    builder: (column) => column,
+  );
 
   $$KhataEntriesTableAnnotationComposer get entryId {
     final $$KhataEntriesTableAnnotationComposer composer = $composerBuilder(
@@ -8385,6 +8599,8 @@ class $$KhataRepaymentsTableTableManager
                 Value<int> createdAt = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
                 Value<int?> deletedAt = const Value.absent(),
+                Value<String?> kind = const Value.absent(),
+                Value<String?> settlementId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => KhataRepaymentsCompanion(
                 id: id,
@@ -8395,6 +8611,8 @@ class $$KhataRepaymentsTableTableManager
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
+                kind: kind,
+                settlementId: settlementId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -8407,6 +8625,8 @@ class $$KhataRepaymentsTableTableManager
                 required int createdAt,
                 required int updatedAt,
                 Value<int?> deletedAt = const Value.absent(),
+                Value<String?> kind = const Value.absent(),
+                Value<String?> settlementId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => KhataRepaymentsCompanion.insert(
                 id: id,
@@ -8417,6 +8637,8 @@ class $$KhataRepaymentsTableTableManager
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
+                kind: kind,
+                settlementId: settlementId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

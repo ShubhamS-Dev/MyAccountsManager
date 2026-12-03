@@ -47,3 +47,17 @@ final khataRepaymentsProvider =
     StreamProvider.family<List<KhataRepaymentRow>, String>((ref, entryId) {
       return ref.watch(khataRepositoryProvider).watchRepayments(entryId);
     });
+
+/// Settlements with one person, newest first.
+final khataSettlementsProvider =
+    StreamProvider.family<List<KhataSettlementSummary>, String>((
+      ref,
+      personId,
+    ) {
+      return ref.watch(khataRepositoryProvider).watchSettlements(personId);
+    });
+
+final khataSettlementProvider =
+    StreamProvider.family<KhataSettlementDetail?, String>((ref, settlementId) {
+      return ref.watch(khataRepositoryProvider).watchSettlement(settlementId);
+    });

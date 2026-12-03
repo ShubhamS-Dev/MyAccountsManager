@@ -721,6 +721,7 @@ Future<bool> confirmAction(
   required String message,
   required String confirmLabel,
   bool destructive = false,
+  String cancelLabel = 'Cancel',
 }) async {
   final scheme = Theme.of(context).colorScheme;
   final result = await showDialog<bool>(
@@ -734,7 +735,7 @@ Future<bool> confirmAction(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext, false),
-          child: const Text('Cancel'),
+          child: Text(cancelLabel),
         ),
         FilledButton(
           style: destructive
