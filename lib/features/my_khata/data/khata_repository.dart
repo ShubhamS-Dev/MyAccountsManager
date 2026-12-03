@@ -754,6 +754,13 @@ class KhataRepository {
       if (repaid >= current.amountPaise) {
         throw StateError('Settled entries cannot be edited.');
       }
+      if (amountPaise != current.amountPaise && await _inSettlement(entryId)) {
+        throw StateError('Undo the settlement first.');
+      }
+      final firstPayment = await _firstPaymentDate(entryId);
+      if (firstPayment != null && entryDate > firstPayment) {
+        throw StateError('Entry date cannot be after its first payment.');
+      }
       if (amountPaise < repaid) {
         throw StateError('Amount cannot be less than the amount already paid.');
       }
@@ -780,17 +787,7 @@ class KhataRepository {
   Future<void> deleteEntry(String entryId) {
     return _database.transaction(() async {
       _requireNotFromSettlement(await _requireActiveEntry(entryId));
-      final inSettlement =
-          await (_database.select(_database.khataRepayments)
-                ..where(
-                  (row) =>
-                      row.entryId.equals(entryId) &
-                      row.deletedAt.isNull() &
-                      row.settlementId.isNotNull(),
-                )
-                ..limit(1))
-              .get();
-      if (inSettlement.isNotEmpty) {
+      if (await _inSettlement(entryId)) {
         throw StateError('Undo the settlement first.');
       }
       if (await _repaidPaise(entryId) > 0) {
@@ -1022,7 +1019,7 @@ class KhataRepository {
       throw ArgumentError.value(
         cashPaise,
         'cashPaise',
-        'Amount must be positive.',
+        'Amount cannot be negative or too large.',
       );
     }
     final normalizedNote = _optionalNote(note);
@@ -1044,6 +1041,11 @@ class KhataRepository {
       }
       if (plan.excessPaise > 0 && (!allowExcess || plan.direction == null)) {
         throw StateError('Payment is more than the amount due.');
+      }
+      // A settlement clears the balance: when something is left to pay,
+      // some of it must be paid.
+      if (plan.direction != null && plan.cashPaise == 0) {
+        throw StateError('Enter an amount greater than zero.');
       }
       if (plan.affected.isEmpty) throw StateError('Nothing is due.');
       final settlementId = _uuid.v4();
@@ -1321,6 +1323,10 @@ class KhataRepository {
       if (await _repaidPaise(entryId) >= entry.amountPaise) {
         throw StateError('Settled entries cannot be topped up.');
       }
+      // A settlement's math is fixed against the entry amount it saw.
+      if (await _inSettlement(entryId)) {
+        throw StateError('Undo the settlement first.');
+      }
       final total = entry.amountPaise + amountPaise;
       _requireAmount(total);
       await (_database.update(
@@ -1387,6 +1393,34 @@ class KhataRepository {
     if (entry.settlementId != null) {
       throw StateError('Undo the settlement first.');
     }
+  }
+
+  /// Whether an active settlement has payments on this entry.
+  Future<bool> _inSettlement(String entryId) async {
+    final rows =
+        await (_database.select(_database.khataRepayments)
+              ..where(
+                (row) =>
+                    row.entryId.equals(entryId) &
+                    row.deletedAt.isNull() &
+                    row.settlementId.isNotNull(),
+              )
+              ..limit(1))
+            .get();
+    return rows.isNotEmpty;
+  }
+
+  /// The date of the earliest active payment on this entry, if any.
+  Future<int?> _firstPaymentDate(String entryId) async {
+    final row = await _database
+        .customSelect(
+          'SELECT MIN(repayment_date) AS first_date FROM khata_repayments '
+          'WHERE entry_id = ? AND deleted_at IS NULL',
+          variables: [Variable.withString(entryId)],
+          readsFrom: {_database.khataRepayments},
+        )
+        .getSingle();
+    return row.read<int?>('first_date');
   }
 
   Future<int> _repaidPaise(String entryId) async {

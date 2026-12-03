@@ -604,6 +604,80 @@ void main() {
       expect(detail.receivable.every((line) => line.clearedEntry), isTrue);
     });
 
+    Matcher stateError(String message) =>
+        throwsA(isA<StateError>().having((e) => e.message, 'message', message));
+
+    test('entries in a settlement keep their amount', () async {
+      await khata.recordSettlement(
+        personId: person,
+        paymentDate: day(30),
+        cashPaise: 35000,
+      );
+      // Teshto is still open (₹50 due) but its amount is fixed.
+      await expectLater(
+        khata.topUpEntry(entryId: teshto, amountPaise: 1000),
+        stateError('Undo the settlement first.'),
+      );
+      await expectLater(
+        khata.updateEntry(
+          entryId: teshto,
+          amountPaise: 110000,
+          entryDate: day(3),
+        ),
+        stateError('Undo the settlement first.'),
+      );
+      // The note can still change.
+      await khata.updateEntry(
+        entryId: teshto,
+        amountPaise: 100000,
+        entryDate: day(3),
+        note: 'Rent',
+      );
+      expect((await outstanding())[teshto], 5000);
+    });
+
+    test('entry date cannot move after its first payment', () async {
+      await khata.recordRepayment(
+        entryId: testing,
+        amountPaise: 1000,
+        repaymentDate: day(5),
+      );
+      await expectLater(
+        khata.updateEntry(
+          entryId: testing,
+          amountPaise: 50000,
+          entryDate: day(6),
+        ),
+        stateError('Entry date cannot be after its first payment.'),
+      );
+      await khata.updateEntry(
+        entryId: testing,
+        amountPaise: 50000,
+        entryDate: day(5),
+      );
+    });
+
+    test('a settlement with something to pay needs cash', () async {
+      await expectLater(
+        khata.recordSettlement(
+          personId: person,
+          paymentDate: day(30),
+          cashPaise: 0,
+        ),
+        stateError('Enter an amount greater than zero.'),
+      );
+      await expectLater(
+        khata.recordSettlement(
+          personId: person,
+          paymentDate: day(30),
+          cashPaise: 0,
+          adjust: false,
+        ),
+        stateError('Enter an amount greater than zero.'),
+      );
+      expect(await database.select(database.khataRepayments).get(), isEmpty);
+    });
+
     test('CSV marks adjustment rows Adjusted', () async {
       await khata.recordSettlement(personId: person, paymentDate: day(30));
       final csv = CsvExport.khata(

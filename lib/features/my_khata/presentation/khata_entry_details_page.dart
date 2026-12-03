@@ -374,7 +374,8 @@ class _EntryBody extends ConsumerWidget {
             gradient: AppColors.heroGradient,
             onPressed: () => context.push('/khata/entries/$entryId/repay'),
           ),
-          if (row.settlementId == null)
+          // A settlement's math is fixed against this amount.
+          if (row.settlementId == null && latestSettlement == null)
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(

@@ -41,7 +41,7 @@ class _SettleUpPageState extends ConsumerState<SettleUpPage> {
       (_noteController.text.trim().isNotEmpty ||
           !_adjust ||
           _date != _today() ||
-          (_autoAmount != null && _amountController.text != _autoAmount));
+          !_amountUntouched);
 
   static DateTime _today() {
     final now = DateTime.now();
@@ -58,13 +58,16 @@ class _SettleUpPageState extends ConsumerState<SettleUpPage> {
   }
 
   /// True until the user types their own amount.
-  bool get _amountUntouched =>
-      _autoAmount == null || _amountController.text == _autoAmount;
+  bool get _amountUntouched => _amountController.text == (_autoAmount ?? '');
 
   /// Keeps an untouched amount field equal to the current net. Runs after
-  /// the frame, because changing the controller rebuilds the field.
-  void _syncAmount(int netPaise) {
-    final text = MoneyFormatter.formatPaise(netPaise, includeSymbol: false);
+  /// the frame, because changing the controller rebuilds the field. With
+  /// amounts hidden the field stays empty, so the net is never shown; an
+  /// empty untouched field still pays the full amount.
+  void _syncAmount(int netPaise, {required bool hidden}) {
+    final text = hidden
+        ? ''
+        : MoneyFormatter.formatPaise(netPaise, includeSymbol: false);
     if (!_amountUntouched || _amountController.text == text) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_amountUntouched) return;
@@ -177,11 +180,13 @@ class _SettleUpPageState extends ConsumerState<SettleUpPage> {
       );
       context.pop();
     } on StateError catch (error) {
+      if (!mounted) return;
       setState(() {
         _saving = false;
         _error = error.message;
       });
     } catch (_) {
+      if (!mounted) return;
       setState(() {
         _saving = false;
         _error = 'Settlement could not be saved.';
@@ -244,7 +249,7 @@ class _SettleUpPageState extends ConsumerState<SettleUpPage> {
     String money(int paise) =>
         hidden ? hiddenAmountMask : MoneyFormatter.formatPaise(paise);
     final base = _plan(items);
-    if (base.direction != null) _syncAmount(base.cashPaise);
+    if (base.direction != null) _syncAmount(base.cashPaise, hidden: hidden);
     final cash = _cash(base);
     final plan = _plan(items, cashPaise: cash);
     final youPay = base.direction == khataBorrowed;
@@ -397,7 +402,9 @@ class _SettleUpPageState extends ConsumerState<SettleUpPage> {
                 key: const ValueKey('settle-up-amount'),
                 controller: _amountController,
                 accent: cashColor,
+                hint: hidden && _amountUntouched ? 'Full amount' : '0',
                 validator: (value) {
+                  if (_amountUntouched) return null;
                   final amount = parseAmountPaise(value ?? '');
                   if (amount == null || amount <= 0) {
                     return 'Enter an amount greater than zero.';

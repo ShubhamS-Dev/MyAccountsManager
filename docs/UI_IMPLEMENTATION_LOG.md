@@ -638,3 +638,14 @@ Validation status:
 - Settlement detail: `KhataSettlementLine.dueBeforePaise` / `clearedEntry` come from the payments recorded before the settlement, so "the remaining" wording is fixed at save time.
 - Person Details: "neither entry" only for exactly two open entries, otherwise "none of them".
 - Tests added for each fix; the planner adjust-off test now expects the larger-side default. Local `dart format`, `flutter analyze --no-pub` and `flutter test --no-pub` (292 tests) passed. Android build not run locally.
+
+## MyKhata settle up: second review fixes (2026-12-03)
+
+- Second review reported seven findings. Five fixed; two kept as the brief specifies (below).
+- Privacy: Settle up pre-filled the amount field with the unmasked net while amounts were hidden. The field now stays empty with a "Full amount" hint; an untouched empty field pays the plan's default amount. Toggling hidden while the field is untouched follows along.
+- Settlement integrity: `topUpEntry` and amount changes in `updateEntry` are rejected for entries with active settlement rows ("Undo the settlement first."), so the settlement math stays true. Entry details hides Add more for them.
+- `updateEntry` rejects an entry date after the earliest active payment ("Entry date cannot be after its first payment."). This gap predates the feature.
+- Settle up checks `mounted` before `setState` in its error handlers.
+- `recordSettlement` rejects zero cash when the plan leaves something to pay ("Enter an amount greater than zero."); the negative-amount ArgumentError text is corrected.
+- Kept: the Person Details reminder shows only when the net is positive and uses the net (brief 3.4). The statement's "against" line shows each entry's amount (the brief's example); the top-up and amount guard above keeps that amount stable.
+- Tests: repository tests for each guard; the hidden-amounts widget test now checks the empty field, the hint and a full settlement. Local `dart format`, `flutter analyze --no-pub`, `flutter test --no-pub` (295 tests) and `build_runner` (no changes) passed.

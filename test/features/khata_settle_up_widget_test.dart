@@ -442,8 +442,24 @@ void main() {
     expect(find.text('Settle · Paid to Test'), findsOneWidget);
     expect(find.textContaining('₹400'), findsNothing);
     expect(find.text('Adjust the $hiddenAmountMask Test owes you'), findsOne);
+    // The amount field is not pre-filled with the net while hidden.
+    final field = tester.widget<TextField>(
+      find.descendant(
+        of: find.byKey(const ValueKey('settle-up-amount')),
+        matching: find.byType(TextField),
+      ),
+    );
+    expect(field.controller!.text, isEmpty);
+    expect(find.text('400'), findsNothing);
+    expect(find.text('Full amount'), findsOneWidget);
     await tapSave(tester);
     expect(find.text('Settled with Test'), findsOneWidget);
+    // An untouched empty field pays the full amount.
+    expect(await outstanding(tester, id), {
+      'Test': 0,
+      'Testing': 0,
+      'Teshto': 0,
+    });
   });
 
   khataWidgetTest('Settlement detail explains and undoes the settlement', (
